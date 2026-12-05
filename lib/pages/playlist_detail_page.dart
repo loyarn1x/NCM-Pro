@@ -66,14 +66,15 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
             pinned: true,
             expandedHeight: 260,
             backgroundColor: cs.surfaceContainer,
-            // 折叠后顶栏保留歌单名，任何歌单详情都能确认当前所在歌单。
+            title: Text(
+              widget.playlist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16),
+            ),
             flexibleSpace: FlexibleSpaceBar(
-              title: Text(
-                widget.playlist.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16),
-              ),
+              // 移除 title，避免在未滚动时就显示。
+              // 折叠后顶栏由 SliverAppBar 的 title 展示，实现“未滚动不显示，滚动后保留”效果。
               background: _HeaderCover(url: widget.playlist.picUrl),
             ),
           ),

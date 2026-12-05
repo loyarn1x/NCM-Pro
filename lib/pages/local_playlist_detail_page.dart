@@ -57,13 +57,15 @@ class _LocalPlaylistDetailPageState extends State<LocalPlaylistDetailPage> {
             pinned: true,
             expandedHeight: 180,
             backgroundColor: cs.surfaceContainer,
+            title: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16),
+            ),
             flexibleSpace: FlexibleSpaceBar(
-              title: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16),
-              ),
+              // 移除 title，避免在未滚动时就显示。
+              // 折叠后顶栏由 AppBar 的 title 展示，实现“未滚动不显示，滚动后保留”效果。
               background: Container(
                 color: cs.primaryContainer.withValues(alpha: 0.35),
                 child: Icon(Icons.queue_music, size: 72, color: cs.primary),
