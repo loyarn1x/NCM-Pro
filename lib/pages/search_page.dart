@@ -12,9 +12,12 @@ import 'radio_page.dart';
 
 /// 搜索页：搜索历史 + 热门 + 分类结果（歌曲/歌单/歌手/电台）。
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key, this.autoFocus = false});
+  const SearchPage({super.key, this.autoFocus = false, this.search});
 
   final bool autoFocus;
+
+  /// 可注入的搜索实现（测试用）；默认走 [NeteaseClient.search]。
+  final Future<SearchResult> Function(String keyword)? search;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -22,20 +25,34 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   final _ctrl = TextEditingController();
-  final _searchCtrl = _SearchCtrl();
+  late final _SearchCtrl _searchCtrl;
   _Tab _tab = _Tab.songs;
   List<Playlist> _recommended = [];
   List<Playlist> _toplists = [];
   bool _discoverLoading = true;
+  bool _historyLoaded = false;
 
   @override
   void initState() {
     super.initState();
+    _searchCtrl = _SearchCtrl(
+      widget.search ?? (kw) => AppServices.instance.client.search(kw),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _searchCtrl.history = context.storage.searchHistory;
+      _searchCtrl.notify();
+      _loadDiscover();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_historyLoaded) return;
+    _historyLoaded = true;
     _searchCtrl.history = context.storage.searchHistory;
     _searchCtrl.notify();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadDiscover();
-    });
   }
 
   /// 发现页内容：推荐歌单 + 排行榜（未搜索时展示）。
@@ -64,14 +81,39 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
-  Future<void> _doSearch() async {
-    final kw = _ctrl.text.trim();
-    if (kw.isEmpty) return;
-    final storage = context.storage;
-    await storage.pushSearchHistory(kw);
-    if (!mounted) return;
-    _searchCtrl.history = storage.searchHistory;
+  Future<void> _doSearch([String? keyword]) async {
+    final kw = (keyword ?? _ctrl.text).trim();
+    if (kw.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('请输入搜索关键词'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    // 从历史词/歌手名进入时，同步输入框内容。
+    if (_ctrl.text != kw) {
+      _ctrl.value = TextEditingValue(
+        text: kw,
+        selection: TextSelection.collapsed(offset: kw.length),
+      );
+    }
+    setState(() => _tab = _Tab.songs);
+    // 先发起搜索，历史落盘不能阻塞结果展示。
     _searchCtrl.search(kw);
+    try {
+      await context.storage.pushSearchHistory(kw);
+    } catch (_) {
+      // 历史保存失败不影响搜索。
+    }
+    if (!mounted) return;
+    setState(() {
+      _searchCtrl.history = context.storage.searchHistory;
+      _searchCtrl.notify();
+    });
   }
 
   @override
@@ -86,66 +128,77 @@ class _SearchPageState extends State<SearchPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Spacing.s16),
                 child: Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Row(
-                        children: [
-                          const SizedBox(width: Spacing.s12),
-                          Icon(Icons.search,
-                              size: 18, color: cs.onSurfaceVariant),
-                          const SizedBox(width: Spacing.s8),
-                          Expanded(
-                            child: TextField(
-                              controller: _ctrl,
-                              autofocus: widget.autoFocus,
-                              textInputAction: TextInputAction.search,
-                              onChanged: (_) => setState(() {}),
-                              onSubmitted: (_) => _doSearch(),
-                              style: Theme.of(context).textTheme.bodyMedium,
-                              decoration: const InputDecoration(
-                                hintText: '搜索歌曲 / 歌手 / 歌单 / 电台',
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding:
-                                    EdgeInsets.symmetric(vertical: 14),
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Row(
+                          children: [
+                            const SizedBox(width: Spacing.s12),
+                            Icon(
+                              Icons.search,
+                              size: 18,
+                              color: cs.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: Spacing.s8),
+                            Expanded(
+                              child: TextField(
+                                controller: _ctrl,
+                                autofocus: widget.autoFocus,
+                                textInputAction: TextInputAction.search,
+                                onChanged: (_) => setState(() {}),
+                                onSubmitted: (_) => _doSearch(),
+                                style: Theme.of(context).textTheme.bodyMedium,
+                                decoration: const InputDecoration(
+                                  hintText: '搜索歌曲 / 歌手 / 歌单 / 电台',
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                          if (_ctrl.text.isNotEmpty)
-                            IconButton(
-                              icon: Icon(Icons.close,
-                                  size: 18, color: cs.outline),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                  minWidth: 36, minHeight: 36),
-                              onPressed: () {
-                                _ctrl.clear();
-                                _searchCtrl.clear();
-                              },
-                            )
-                          else
-                            const SizedBox(width: Spacing.s12),
-                        ],
+                            if (_ctrl.text.isNotEmpty)
+                              IconButton(
+                                icon: Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: cs.outline,
+                                ),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 36,
+                                ),
+                                onPressed: () {
+                                  _ctrl.clear();
+                                  _searchCtrl.clear();
+                                  setState(() {});
+                                },
+                              )
+                            else
+                              const SizedBox(width: Spacing.s12),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: Spacing.s8),
-                  FilledButton(
-                    onPressed: _doSearch,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: Spacing.s16),
+                    const SizedBox(width: Spacing.s8),
+                    FilledButton(
+                      onPressed: _doSearch,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Spacing.s16,
+                        ),
+                      ),
+                      child: const Text('搜索'),
                     ),
-                    child: const Text('搜索'),
-                  ),
-                ],
+                  ],
                 ),
               ),
               const SizedBox(height: Spacing.s16),
@@ -158,36 +211,34 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _body(BuildContext context) {
-    final ctrl = _searchCtrl;
-    if (ctrl.active) {
-      return AnimatedBuilder(
-        animation: ctrl,
-        builder: (context, _) {
-          if (ctrl.loading) {
-            return const LoadingState(text: '搜索中…');
-          }
-          if (ctrl.error != null) {
-            return ErrorState(message: ctrl.error!, onRetry: () => _doSearch());
-          }
-          if (ctrl.result == null) {
-            return const EmptyState(text: '没有搜到相关结果');
-          }
-          final r = ctrl.result!;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _tabs(context, r),
-              const SizedBox(height: Spacing.s8),
-              Expanded(child: _results(context, r)),
-            ],
-          );
-        },
-      );
-    }
-    // 未搜索：历史 + 热门
+    // 必须把 active 判断放进 AnimatedBuilder 内部：
+    // 之前在外层判断，搜索状态变化只通知了旧的 builder，页面不会切换，
+    // 表现为点击搜索/历史词后毫无反应（再次输入触发 setState 才恢复）。
     return AnimatedBuilder(
-      animation: ctrl,
-      builder: (context, _) => _landing(context),
+      animation: _searchCtrl,
+      builder: (context, _) {
+        final ctrl = _searchCtrl;
+        if (!ctrl.active) return _landing(context);
+        if (ctrl.loading) return const LoadingState(text: '搜索中…');
+        if (ctrl.error != null) {
+          return ErrorState(
+            message: ctrl.error!,
+            onRetry: () => _doSearch(_ctrl.text),
+          );
+        }
+        final r = ctrl.result;
+        if (r == null) {
+          return const EmptyState(text: '没有搜到相关结果');
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _tabs(context, r),
+            const SizedBox(height: Spacing.s8),
+            Expanded(child: _results(context, r)),
+          ],
+        );
+      },
     );
   }
 
@@ -197,14 +248,16 @@ class _SearchPageState extends State<SearchPage> {
       onRefresh: _loadDiscover,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-            Spacing.s16, 0, Spacing.s16, 140),
+        padding: const EdgeInsets.fromLTRB(Spacing.s16, 0, Spacing.s16, 140),
         children: [
           Row(
             children: [
               Expanded(
-                  child: Text('搜索历史',
-                      style: Theme.of(context).textTheme.titleMedium)),
+                child: Text(
+                  '搜索历史',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
               if (_searchCtrl.history.isNotEmpty)
                 TextButton(
                   onPressed: () async {
@@ -213,19 +266,18 @@ class _SearchPageState extends State<SearchPage> {
                     _searchCtrl.history = [];
                     _searchCtrl.notify();
                   },
-                  child: Text('清空',
-                      style: TextStyle(color: cs.outline)),
+                  child: Text('清空', style: TextStyle(color: cs.outline)),
                 ),
             ],
           ),
           if (_searchCtrl.history.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: Spacing.s16),
-              child: Text('暂无搜索历史',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: cs.outline)),
+              child: Text(
+                '暂无搜索历史',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: cs.outline),
+              ),
             )
           else
             Wrap(
@@ -236,10 +288,7 @@ class _SearchPageState extends State<SearchPage> {
                   ChoiceChip(
                     label: Text(kw),
                     selected: false,
-                    onSelected: (_) {
-                      _ctrl.text = kw;
-                      _doSearch();
-                    },
+                    onSelected: (_) => _doSearch(kw),
                   ),
               ],
             ),
@@ -292,8 +341,8 @@ class _SearchPageState extends State<SearchPage> {
               child: Text(
                 '发现内容加载失败，下拉刷新重试',
                 textAlign: TextAlign.center,
-                style:
-                    Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.outline),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: cs.outline),
               ),
             ),
         ],
@@ -302,14 +351,14 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _sectionTitle(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.only(bottom: Spacing.s12),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      );
+    padding: const EdgeInsets.only(bottom: Spacing.s12),
+    child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+  );
 
   void _openPlaylist(Playlist p) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => PlaylistDetailPage(playlist: p)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => PlaylistDetailPage(playlist: p)));
   }
 
   /// 计算当前有效的 Tab（结果里不存在的类别自动回退）。
@@ -359,10 +408,13 @@ class _SearchPageState extends State<SearchPage> {
                   duration: MotionDur.fast,
                   curve: MotionCurve.standard,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: Spacing.s12, vertical: Spacing.s8),
+                    horizontal: Spacing.s12,
+                    vertical: Spacing.s8,
+                  ),
                   decoration: BoxDecoration(
-                    color:
-                        tab == t ? cs.secondaryContainer : Colors.transparent,
+                    color: tab == t
+                        ? cs.secondaryContainer
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
@@ -371,8 +423,9 @@ class _SearchPageState extends State<SearchPage> {
                       color: tab == t
                           ? cs.onSecondaryContainer
                           : cs.onSurfaceVariant,
-                      fontWeight:
-                          tab == t ? FontWeight.w600 : FontWeight.normal,
+                      fontWeight: tab == t
+                          ? FontWeight.w600
+                          : FontWeight.normal,
                     ),
                   ),
                 ),
@@ -396,7 +449,12 @@ class _SearchPageState extends State<SearchPage> {
               song: s,
               index: i + 1,
               onTap: () => context.player.playQueue(r.songs, start: i),
-              onLongPress: () => SongActions.show(context, s, contextSongs: r.songs, startIndex: i),
+              onLongPress: () => SongActions.show(
+                context,
+                s,
+                contextSongs: r.songs,
+                startIndex: i,
+              ),
             );
           },
         );
@@ -407,15 +465,24 @@ class _SearchPageState extends State<SearchPage> {
           itemBuilder: (context, i) {
             final p = r.playlists[i];
             return ListTile(
-              leading: CoverImage(url: p.picUrl, size: 48, radius: AppRadius.sm),
+              leading: CoverImage(
+                url: p.picUrl,
+                size: 48,
+                radius: AppRadius.sm,
+              ),
               title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(
                 '${p.author.isNotEmpty ? p.author : '网易云音乐'} · ${p.trackCount} 首',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => PlaylistDetailPage(playlist: p))),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PlaylistDetailPage(playlist: p),
+                ),
+              ),
             );
           },
         );
@@ -427,23 +494,29 @@ class _SearchPageState extends State<SearchPage> {
             final a = r.artists[i];
             final name = a['name'] as String? ?? '';
             final pic = httpsUrl(
-                a['picUrl'] as String? ?? (a['pic'] as String? ?? ''));
+              a['picUrl'] as String? ?? (a['pic'] as String? ?? ''),
+            );
             final uid = (a['id'] as num?)?.toInt() ?? 0;
             return ListTile(
               leading: CoverImage(url: pic, size: 48, radius: 24),
               title: Text(name),
-              subtitle: Text('歌手', style: Theme.of(context).textTheme.bodySmall),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-              onTap: () {
-                _ctrl.text = name;
-                _doSearch();
-              },
+              subtitle: Text(
+                '歌手',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              onTap: () => _doSearch(name),
               trailing: uid > 0
                   ? IconButton(
                       icon: const Icon(Icons.play_arrow),
                       onPressed: () async {
                         try {
-                          final res = await context.client.search(name, limit: 30);
+                          final res = await context.client.search(
+                            name,
+                            limit: 30,
+                          );
                           if (res.songs.isNotEmpty && context.mounted) {
                             context.player.playQueue(res.songs);
                           }
@@ -461,13 +534,28 @@ class _SearchPageState extends State<SearchPage> {
           itemBuilder: (context, i) {
             final rsh = r.radios[i];
             return ListTile(
-              leading: CoverImage(url: rsh.picUrl, size: 48, radius: AppRadius.sm),
-              title: Text(rsh.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(rsh.desc, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => RadioPage(initialShow: rsh))),
+              leading: CoverImage(
+                url: rsh.picUrl,
+                size: 48,
+                radius: AppRadius.sm,
+              ),
+              title: Text(
+                rsh.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                rsh.desc,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => RadioPage(initialShow: rsh)),
+              ),
             );
           },
         );
@@ -478,14 +566,21 @@ class _SearchPageState extends State<SearchPage> {
 enum _Tab { songs, playlists, artists, radios }
 
 class _SearchCtrl extends ChangeNotifier {
+  _SearchCtrl(this._search);
+
+  final Future<SearchResult> Function(String keyword) _search;
+
   List<String> history = [];
   bool active = false;
   bool loading = false;
   SearchResult? result;
   String? error;
   int _requestId = 0;
+  bool _disposed = false;
 
-  void notify() => notifyListeners();
+  void notify() {
+    if (!_disposed) notifyListeners();
+  }
 
   void clear() {
     _requestId++;
@@ -493,7 +588,7 @@ class _SearchCtrl extends ChangeNotifier {
     loading = false;
     result = null;
     error = null;
-    notifyListeners();
+    notify();
   }
 
   Future<void> search(String kw) async {
@@ -502,16 +597,22 @@ class _SearchCtrl extends ChangeNotifier {
     loading = true;
     result = null;
     error = null;
-    notifyListeners();
+    notify();
     try {
-      final r = await AppServices.instance.client.search(kw);
-      if (id != _requestId) return;
+      final r = await _search(kw);
+      if (id != _requestId || _disposed) return;
       result = r;
     } catch (e) {
-      if (id != _requestId) return;
+      if (id != _requestId || _disposed) return;
       error = e.toString();
     }
     loading = false;
-    notifyListeners();
+    notify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

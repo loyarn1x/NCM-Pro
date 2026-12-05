@@ -62,27 +62,45 @@ class LyricParser {
     final yrcLines = _parseYrc(yrc);
 
     final lines = <LyricLine>[];
+    final rawLines = _parseRaw(raw);
     if (yrcLines.isNotEmpty) {
-      // 逐词歌词最完整：直接用 YRC 构造行，避免主歌词缺失/仅含制作人信息。
+      // 逐词歌词优先；但部分歌曲 YRC 只覆盖副歌，缺失的行用普通 LRC 补齐。
       for (final l in yrcLines) {
         final text = l.text.trim();
         if (text.isEmpty) continue;
-        lines.add(LyricLine(
-          time: l.time,
-          text: text,
-          trans: _nearestTrans(transLines, l.time),
-          chars: l.words,
-        ));
+        lines.add(
+          LyricLine(
+            time: l.time,
+            text: text,
+            trans: _nearestTrans(transLines, l.time),
+            chars: l.words,
+          ),
+        );
       }
-    } else {
-      for (final l in _parseRaw(raw)) {
+      for (final l in rawLines) {
         final text = l.$2.trim();
         if (text.isEmpty) continue;
-        lines.add(LyricLine(
-          time: l.$1,
-          text: text,
-          trans: _nearestTrans(transLines, l.$1),
-        ));
+        final covered = lines.any((x) => (x.time - l.$1).abs() < 0.35);
+        if (covered) continue;
+        lines.add(
+          LyricLine(
+            time: l.$1,
+            text: text,
+            trans: _nearestTrans(transLines, l.$1),
+          ),
+        );
+      }
+    } else {
+      for (final l in rawLines) {
+        final text = l.$2.trim();
+        if (text.isEmpty) continue;
+        lines.add(
+          LyricLine(
+            time: l.$1,
+            text: text,
+            trans: _nearestTrans(transLines, l.$1),
+          ),
+        );
       }
     }
 
@@ -90,11 +108,41 @@ class LyricParser {
     return ParsedLyric(lines);
   }
 
-  /// 主歌词可能是标准 LRC，也可能是 v1 端点的 JSON 行格式。
+  /// 主歌词可能是标准 LRC、v1 端点的 JSON 行格式，或两者混合
+  /// （例如《葡萄成熟时》：前几行是 JSON 制作信息，后面才是标准 LRC）。
   static List<(double, String)> _parseRaw(String raw) {
-    final trimmed = raw.trimLeft();
-    if (trimmed.startsWith('{')) return _parseLrcJson(raw);
-    return _parseLrc(raw);
+    final jsonLines = _parseLrcJson(raw);
+    final lrcLines = _parseLrc(raw);
+    if (jsonLines.isEmpty) return _dropOpeningCredits(lrcLines);
+    if (lrcLines.isEmpty) return _dropOpeningCredits(jsonLines);
+
+    // 同一时间只保留信息更完整的一行；其余行合并，避免丢失任一种格式。
+    final merged = <int, (double, String)>{};
+    void put((double, String) line) {
+      final key = (line.$1 * 1000).round();
+      final old = merged[key];
+      if (old == null || line.$2.trim().length > old.$2.trim().length) {
+        merged[key] = line;
+      }
+    }
+
+    for (final line in jsonLines) {
+      put(line);
+    }
+    for (final line in lrcLines) {
+      put(line);
+    }
+    final out = merged.values.toList()..sort((a, b) => a.$1.compareTo(b.$1));
+    return _dropOpeningCredits(out);
+  }
+
+  /// 标准 LRC 也可能带有开头几秒的制作信息，统一过滤。
+  static List<(double, String)> _dropOpeningCredits(
+    List<(double, String)> lines,
+  ) {
+    return lines
+        .where((l) => !(l.$1 < 6 && _creditReg.hasMatch(l.$2.trim())))
+        .toList();
   }
 
   /// 普通 LRC：一行可含多个时间戳；正文去掉所有时间标签。
@@ -105,10 +153,7 @@ class LyricParser {
       if (matches.isEmpty) continue;
       final text = line.replaceAll(_timeReg, '').trim();
       for (final m in matches) {
-        out.add((
-          _toSeconds(m.group(1)!, m.group(2)!, m.group(3)),
-          text,
-        ));
+        out.add((_toSeconds(m.group(1)!, m.group(2)!, m.group(3)), text));
       }
     }
     return out;
@@ -149,7 +194,8 @@ class LyricParser {
 
   /// 解析 v1 逐词格式：返回 (行起始ms, 逐词列表)。
   static List<({double time, String text, List<CharTime> words})> _parseYrc(
-      String yrc) {
+    String yrc,
+  ) {
     final result = <({double time, String text, List<CharTime> words})>[];
     for (final line in yrc.split('\n')) {
       final m = _yrcLineReg.firstMatch(line.trim());

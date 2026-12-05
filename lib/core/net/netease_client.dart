@@ -33,8 +33,7 @@ class NeteaseClient {
         connectTimeout: const Duration(seconds: 12),
         receiveTimeout: const Duration(seconds: 15),
         headers: {
-          'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           'Referer': 'https://music.163.com/',
         },
       ),
@@ -43,8 +42,10 @@ class NeteaseClient {
 
   /// 返回当前 cookie 字符串（name=value; name=value）。
   final String Function() cookieProvider;
+
   /// Set-Cookie 回写（登录态变更）。
   final void Function(Map<String, String> cookies) onCookiesUpdated;
+
   /// 当前登录用户 UID（持久化登录态提供；-1 表示未登录）。
   final int Function()? uidProvider;
 
@@ -60,9 +61,11 @@ class NeteaseClient {
 
   Future<dynamic> _get(String path, {Map<String, dynamic>? query}) async {
     try {
-      final resp = await _dio.get(path,
-          queryParameters: _cleanQuery(query),
-          options: Options(headers: {'Cookie': cookieProvider()}));
+      final resp = await _dio.get(
+        path,
+        queryParameters: _cleanQuery(query),
+        options: Options(headers: {'Cookie': cookieProvider()}),
+      );
       _collectCookies(resp);
       return _unwrap(_decode(resp));
     } on DioException catch (e) {
@@ -83,8 +86,11 @@ class NeteaseClient {
 
   /// weapi 加密 POST：params 与 encSecKey 双字段表单。
   /// [okCodes] 额外视为成功的业务码（如扫码轮询的 800/801）。
-  Future<dynamic> _postWeapi(String path, Map<String, dynamic> params,
-      {Set<int> okCodes = const {}}) async {
+  Future<dynamic> _postWeapi(
+    String path,
+    Map<String, dynamic> params, {
+    Set<int> okCodes = const {},
+  }) async {
     try {
       final payload = Map<String, dynamic>.from(params);
       final csrf = _csrfToken;
@@ -94,8 +100,7 @@ class NeteaseClient {
       final enc = Weapi.encodeParams(payload);
       final resp = await _dio.post(
         path,
-        data:
-            'params=${enc.params}&encSecKey=${enc.encSecKey}',
+        data: 'params=${enc.params}&encSecKey=${enc.encSecKey}',
         options: Options(
           headers: {
             'Cookie': cookieProvider(),
@@ -126,10 +131,13 @@ class NeteaseClient {
       if (rawCode is! num) return data;
       final code = rawCode.toInt();
       if (code == 200 || code == 803 || okCodes.contains(code)) return data;
-      final msg = (data['message'] as String?) ?? (data['msg'] as String?) ?? '';
+      final msg =
+          (data['message'] as String?) ?? (data['msg'] as String?) ?? '';
       if (code == 301) throw NetEaseException(code, '登录已过期，请重新登录');
       if (code == 460) throw NetEaseException(code, '请求过于频繁，请稍后再试');
-      if (code == 6400 || code == 660) throw NetEaseException(code, '服务暂不可用，请稍后再试');
+      if (code == 6400 || code == 660) {
+        throw NetEaseException(code, '服务暂不可用，请稍后再试');
+      }
       throw NetEaseException(code, msg.isNotEmpty ? msg : '请求失败($code)');
     }
     return data;
@@ -174,8 +182,10 @@ class NeteaseClient {
   // ─── 搜索 / 发现 ─────────────────────────────────────────
 
   Future<SearchResult> search(String keyword, {int limit = 30}) async {
-    final data = await _get('/api/search/get',
-        query: {'s': keyword, 'type': 1, 'limit': limit, 'offset': 0});
+    final data = await _get(
+      '/api/search/get',
+      query: {'s': keyword, 'type': 1, 'limit': limit, 'offset': 0},
+    );
     final r = (data['result'] as Map?) ?? {};
     final songs = _songs(r['songs']);
     String? note;
@@ -201,7 +211,7 @@ class NeteaseClient {
       if (details.isNotEmpty) {
         final picById = {
           for (final s in details)
-            if (s.picUrl.isNotEmpty) s.id: s.picUrl
+            if (s.picUrl.isNotEmpty) s.id: s.picUrl,
         };
         for (var i = 0; i < songs.length; i++) {
           final pic = picById[songs[i].id];
@@ -231,14 +241,19 @@ class NeteaseClient {
   Future<List<Song>> songDetails(List<int> ids) async {
     if (ids.isEmpty) return const [];
     final idStr = '[${ids.join(",")}]';
-    final data = await _get('/api/song/detail',
-        query: {'id': ids.first, 'ids': idStr});
+    final data = await _get(
+      '/api/song/detail',
+      query: {'id': ids.first, 'ids': idStr},
+    );
     return _songs(data['songs']);
   }
 
   Future<List<Playlist>> personalized({int limit = 30}) async {
-    final data = await _postWeapi(
-        '/weapi/personalized/playlist', {'limit': '$limit', 'total': 'true', 'n': '1000'});
+    final data = await _postWeapi('/weapi/personalized/playlist', {
+      'limit': '$limit',
+      'total': 'true',
+      'n': '1000',
+    });
     return _playlists(data['result'] ?? data['data']);
   }
 
@@ -249,8 +264,11 @@ class NeteaseClient {
 
   Future<PlaylistDetail> playlistDetail(int id) async {
     // v3 weapi：同时兼容普通歌单与榜单（tracks 含 al.picUrl）。
-    final data = await _postWeapi(
-        '/weapi/v3/playlist/detail', {'id': '$id', 'n': '1000', 's': '8'});
+    final data = await _postWeapi('/weapi/v3/playlist/detail', {
+      'id': '$id',
+      'n': '1000',
+      's': '8',
+    });
     final pl = (data['playlist'] as Map?) ?? (data['result'] as Map?) ?? {};
     return PlaylistDetail(
       playlist: Playlist.fromApi(Map<String, dynamic>.from(pl)),
@@ -279,8 +297,10 @@ class NeteaseClient {
   /// br 上限 999000（Hi-Res 与无损同一请求档位，由账号权益决定实际返回）。
   Future<String?> songUrl(int id, {int br = 320000}) async {
     final realBr = br > 999000 ? 999000 : br;
-    final data = await _postWeapi(
-        '/weapi/song/enhance/player/url', {'ids': '[$id]', 'br': '$realBr'});
+    final data = await _postWeapi('/weapi/song/enhance/player/url', {
+      'ids': '[$id]',
+      'br': '$realBr',
+    });
     final list = (data['data'] as List?) ?? [];
     if (list.isEmpty) return null;
     return (list.first as Map)['url'] as String?;
@@ -288,33 +308,82 @@ class NeteaseClient {
 
   Future<LyricData> lyric(int id) async {
     // v1 端点：lrc 主歌词 / tlyric 翻译 / yrc 逐词（JSON 行格式）。
-    final data = await _get('/api/song/lyric/v1',
-        query: {'id': id, 'lv': -1, 'tv': -1, 'yv': -1, 'rv': -1});
-    final lrc = (data['lrc'] as Map?) ?? {};
-    final tlyric = (data['tlyric'] as Map?) ?? {};
-    final yrc = (data['yrc'] as Map?) ?? {};
-    return LyricData(
-      raw: lrc['lyric'] as String? ?? '',
-      trans: tlyric['lyric'] as String? ?? '',
-      yrc: yrc['lyric'] as String? ?? '',
-    );
+    // 某些歌曲该端点只返回制作信息或空数据，回退到旧端点再解析。
+    try {
+      final data = await _get(
+        '/api/song/lyric/v1',
+        query: {'id': id, 'lv': -1, 'tv': -1, 'yv': -1, 'rv': -1},
+      );
+      final lrc = (data['lrc'] as Map?) ?? {};
+      final tlyric = (data['tlyric'] as Map?) ?? {};
+      final yrc = (data['yrc'] as Map?) ?? {};
+      final result = LyricData(
+        raw: lrc['lyric'] as String? ?? '',
+        trans: tlyric['lyric'] as String? ?? '',
+        yrc: yrc['lyric'] as String? ?? '',
+      );
+      if (result.raw.isNotEmpty ||
+          result.trans.isNotEmpty ||
+          result.yrc.isNotEmpty) {
+        return result;
+      }
+    } catch (_) {
+      // 继续尝试旧端点。
+    }
+    try {
+      final data = await _get(
+        '/api/song/lyric',
+        query: {'id': id, 'lv': -1, 'kv': -1, 'tv': -1},
+      );
+      final lrc = (data['lrc'] as Map?) ?? {};
+      final tlyric = (data['tlyric'] as Map?) ?? {};
+      return LyricData(
+        raw: lrc['lyric'] as String? ?? '',
+        trans: tlyric['lyric'] as String? ?? '',
+        yrc: '',
+      );
+    } catch (_) {
+      return LyricData(raw: '', trans: '', yrc: '');
+    }
   }
 
   Future<List<MusicComment>> comments(int rid) async {
-    dynamic data;
-    try {
-      // 主端点：歌曲评论列表
-      data = await _postWeapi('/weapi/v1/resource/comments/R_SO_4_/$rid',
-          {'rid': '$rid', 'limit': 20, 'offset': 0, 'beforeTime': 0});
-    } catch (_) {
-      // 备用端点：热评
-      data = await _postWeapi('/weapi/v1/resource/hotcomments/R_SO_4_/$rid',
-          {'rid': '$rid', 'limit': 20, 'offset': 0, 'beforeTime': 0});
+    // weapi 评论端点已下线（404 接口未找到），改用网页端仍可用的 GET 接口。
+    // 依次合并热评、置顶和最新评论；任一接口成功即返回，全部失败才报错。
+    final endpoints = [
+      '/api/v1/resource/comments/R_SO_4_$rid',
+      '/api/resource/comments/R_SO_4_$rid',
+      '/api/v1/resource/hotcomments/R_SO_4_$rid',
+    ];
+    Object? lastError;
+    final seen = <String>{};
+    final out = <MusicComment>[];
+    for (final path in endpoints) {
+      try {
+        final data = await _get(path, query: {'limit': 30, 'offset': 0});
+        final lists = <List>[
+          (data['hotComments'] as List?) ?? const [],
+          (data['topComments'] as List?) ?? const [],
+          (data['comments'] as List?) ?? const [],
+        ];
+        for (final list in lists) {
+          for (final e in list) {
+            if (e is! Map) continue;
+            final c = MusicComment.fromApi(Map<String, dynamic>.from(e));
+            if (c.content.isEmpty) continue;
+            final key = '${c.time}|${c.nickname}|${c.content}';
+            if (seen.add(key)) out.add(c);
+          }
+        }
+        if (out.isNotEmpty) break;
+      } catch (e) {
+        lastError = e;
+      }
     }
-    final hot = (data['hotComments'] as List?) ?? (data['comments'] as List?) ?? [];
-    return hot
-        .map((e) => MusicComment.fromApi(Map<String, dynamic>.from(e as Map)))
-        .toList();
+    if (out.isEmpty && lastError != null) {
+      throw lastError;
+    }
+    return out;
   }
 
   // ─── 喜欢 / 歌单（我的）────────────────────────────────
@@ -413,8 +482,10 @@ class NeteaseClient {
     final uid = await _resolveUid();
     if (uid <= 0) return const [];
     // 必须带 order/total/limit，否则 400「请求参数错误」；数据在 playlist 键下。
-    final data = await _get('/api/user/playlist',
-        query: {'uid': uid, 'order': 'true', 'total': 'true', 'limit': 1000});
+    final data = await _get(
+      '/api/user/playlist',
+      query: {'uid': uid, 'order': 'true', 'total': 'true', 'limit': 1000},
+    );
     return _playlists(data['playlist'] ?? data['list']);
   }
 
@@ -431,14 +502,21 @@ class NeteaseClient {
   }
 
   Future<int> createPlaylist(String name) async {
-    final data = await _postWeapi('/weapi/playlist/create',
-        {'name': name, 'privacy': '10', 'type': 'NORMAL', 'description': 'NCM-Pro 创建'});
+    final data = await _postWeapi('/weapi/playlist/create', {
+      'name': name,
+      'privacy': '10',
+      'type': 'NORMAL',
+      'description': 'NCM-Pro 创建',
+    });
     final pl = (data['playlist'] as Map?) ?? {};
     return (pl['id'] as num?)?.toInt() ?? (data['id'] as num?)?.toInt() ?? -1;
   }
 
   Future<void> renamePlaylist(int id, String name) async {
-    await _postWeapi('/weapi/playlist/update/name', {'id': '$id', 'name': name});
+    await _postWeapi('/weapi/playlist/update/name', {
+      'id': '$id',
+      'name': name,
+    });
   }
 
   Future<void> deletePlaylist(int id) async {
@@ -466,15 +544,24 @@ class NeteaseClient {
   // ─── 电台 / 云盘 ─────────────────────────────────────────
 
   Future<List<RadioShow>> radioRecommend({int limit = 30}) async {
-    final data = await _postWeapi(
-        '/weapi/djradio/recommend/v1', {'limit': '$limit', 'offset': '0'});
+    final data = await _postWeapi('/weapi/djradio/recommend/v1', {
+      'limit': '$limit',
+      'offset': '0',
+    });
     return _radios(data['djRadios'] ?? data['list'] ?? data['data']);
   }
 
-  Future<List<RadioProgram>> radioPrograms(int radioId, {int limit = 50}) async {
-    final data = await _postWeapi('/weapi/dj/program/byradio',
-        {'radioId': '$radioId', 'limit': '$limit', 'offset': '0'});
-    final list = (data['programs'] as List?) ??
+  Future<List<RadioProgram>> radioPrograms(
+    int radioId, {
+    int limit = 50,
+  }) async {
+    final data = await _postWeapi('/weapi/dj/program/byradio', {
+      'radioId': '$radioId',
+      'limit': '$limit',
+      'offset': '0',
+    });
+    final list =
+        (data['programs'] as List?) ??
         (data['programList'] as List?) ??
         (data['datas'] as List?) ??
         (data['list'] as List?) ??
@@ -486,9 +573,12 @@ class NeteaseClient {
   }
 
   Future<List<CloudFile>> cloudFiles({int limit = 100}) async {
-    final data =
-        await _get('/api/v1/cloud/get', query: {'limit': limit, 'offset': 0});
-    final list = (data['data'] as List?) ??
+    final data = await _get(
+      '/api/v1/cloud/get',
+      query: {'limit': limit, 'offset': 0},
+    );
+    final list =
+        (data['data'] as List?) ??
         (data['list'] as List?) ??
         (data['songs'] as List?) ??
         [];
@@ -506,9 +596,8 @@ class NeteaseClient {
     final data = await _get('/api/nuser/account/get');
     final account = (data['account'] as Map?) ?? {};
     final p = (data['profile'] as Map?) ?? {};
-    final uid = (account['id'] as num?)?.toInt() ??
-        (p['userId'] as num?)?.toInt() ??
-        0;
+    final uid =
+        (account['id'] as num?)?.toInt() ?? (p['userId'] as num?)?.toInt() ?? 0;
     return UserInfo(
       uid: uid,
       nickname: p['nickname'] as String? ?? '',
@@ -539,14 +628,17 @@ class NeteaseClient {
   /// 800 二维码过期 / 801 等待扫码 / 802 已扫码待确认 / 803 授权成功。
   Future<QrCheckResult> loginQrCheck(String unikey, int n) async {
     final data = await _postWeapi(
-        '/weapi/login/qrcode/client/login', {'key': unikey, 'type': 3},
-        okCodes: {800, 801, 802, 803});
+      '/weapi/login/qrcode/client/login',
+      {'key': unikey, 'type': 3},
+      okCodes: {800, 801, 802, 803},
+    );
     final profile = (data['profile'] as Map?) ?? {};
     return QrCheckResult(
       code: (data['code'] as num?)?.toInt() ?? 801,
       message: data['message'] as String? ?? '',
       cookie: data['cookie'] as String? ?? '',
-      uid: (profile['uid'] as num?)?.toInt() ??
+      uid:
+          (profile['uid'] as num?)?.toInt() ??
           (profile['userId'] as num?)?.toInt() ??
           0,
       nickname: profile['nickname'] as String? ?? '',
@@ -556,18 +648,23 @@ class NeteaseClient {
 
   /// 手机号 + 密码登录（weapi）。502 = 账号或密码错误（正常业务响应）。
   Future<LoginResult> loginPhone(String username, String passwordMd5) async {
-    final data = await _postWeapi('/weapi/login/cellphone', {
-      'clientToken': '1',
-      'phone': username,
-      'countrycode': '86',
-      'password': passwordMd5,
-      'rememberLogin': 'true',
-    }, okCodes: {502, 520});
+    final data = await _postWeapi(
+      '/weapi/login/cellphone',
+      {
+        'clientToken': '1',
+        'phone': username,
+        'countrycode': '86',
+        'password': passwordMd5,
+        'rememberLogin': 'true',
+      },
+      okCodes: {502, 520},
+    );
     final profile = (data['profile'] as Map?) ?? {};
     return LoginResult(
       code: (data['code'] as num?)?.toInt() ?? -1,
       message: data['message'] as String? ?? '',
-      uid: (profile['uid'] as num?)?.toInt() ??
+      uid:
+          (profile['uid'] as num?)?.toInt() ??
           (profile['userId'] as num?)?.toInt() ??
           0,
       nickname: profile['nickname'] as String? ?? '',
@@ -621,6 +718,7 @@ class SearchResult {
   final List<Playlist> playlists;
   final List<Map<String, dynamic>> artists;
   final List<RadioShow> radios;
+
   /// 封面诊断信息（仅当存在封面缺失时非 null，搜索页展示）。
   final String? note;
 }

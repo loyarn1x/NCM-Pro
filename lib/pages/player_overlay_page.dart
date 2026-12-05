@@ -56,20 +56,23 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                         title: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(song.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium),
-                            Text(song.artistText,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: cs.onSurfaceVariant)),
+                            Text(
+                              song.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              song.artistText,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
                           ],
                         ),
                         leading: IconButton(
                           icon: const Icon(Icons.keyboard_arrow_down),
-                          onPressed: () => context.player.showOverlayPage(false),
+                          onPressed: () =>
+                              context.player.showOverlayPage(false),
                         ),
                         actions: [
                           IconButton(
@@ -88,8 +91,12 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.more_vert),
-                            onPressed: () => SongActions.show(context, song,
-                                contextSongs: player.queue, startIndex: player.index),
+                            onPressed: () => SongActions.show(
+                              context,
+                              song,
+                              contextSongs: player.queue,
+                              startIndex: player.index,
+                            ),
                           ),
                         ],
                         bottom: TabBar(
@@ -124,7 +131,9 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
   void _snack(BuildContext context, String msg) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
+      ..showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
   }
 }
 
@@ -153,14 +162,21 @@ class _PlayerControls extends StatelessWidget {
                 animation: player,
                 builder: (context, _) {
                   final total = player.duration.inMilliseconds.toDouble();
-                  final pos = player.position.inMilliseconds.clamp(0, total > 0 ? total : 1);
+                  final pos = player.position.inMilliseconds.clamp(
+                    0,
+                    total > 0 ? total : 1,
+                  );
                   return Column(
                     children: [
                       SliderTheme(
                         data: SliderThemeData(
                           trackHeight: 3,
-                          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 6,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 12,
+                          ),
                           activeTrackColor: cs.primary,
                           inactiveTrackColor: cs.surfaceContainerHighest,
                           thumbColor: cs.primary,
@@ -170,23 +186,25 @@ class _PlayerControls extends StatelessWidget {
                           value: pos.toDouble(),
                           max: total > 0 ? total : 1,
                           onChanged: total > 0
-                              ? (v) => player.seekTo(Duration(milliseconds: v.toInt()))
+                              ? (v) => player.seekTo(
+                                  Duration(milliseconds: v.toInt()),
+                                )
                               : null,
                         ),
                       ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(formatMs(player.position.inMilliseconds),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant)),
-                          Text(formatMs(player.duration.inMilliseconds),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant)),
+                          Text(
+                            formatMs(player.position.inMilliseconds),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                          Text(
+                            formatMs(player.duration.inMilliseconds),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
                         ],
                       ),
                     ],
@@ -197,13 +215,11 @@ class _PlayerControls extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   IconButton(
-                    icon: Icon(
-                      switch (player.mode) {
-                        PlayMode.sequence => Icons.repeat,
-                        PlayMode.repeatOne => Icons.repeat_one,
-                        PlayMode.random => Icons.shuffle,
-                      },
-                    ),
+                    icon: Icon(switch (player.mode) {
+                      PlayMode.sequence => Icons.repeat,
+                      PlayMode.repeatOne => Icons.repeat_one,
+                      PlayMode.random => Icons.shuffle,
+                    }),
                     tooltip: '切换播放模式',
                     onPressed: player.nextMode,
                   ),
@@ -234,9 +250,14 @@ class _PlayerControls extends StatelessWidget {
                                     width: 24,
                                     height: 24,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2.4, color: cs.onPrimary))
+                                      strokeWidth: 2.4,
+                                      color: cs.onPrimary,
+                                    ),
+                                  )
                                 : Icon(
-                                    player.isPlaying ? Icons.pause : Icons.play_arrow,
+                                    player.isPlaying
+                                        ? Icons.pause
+                                        : Icons.play_arrow,
                                     key: ValueKey(player.isPlaying),
                                     size: 34,
                                   ),
@@ -251,7 +272,8 @@ class _PlayerControls extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(Icons.playlist_play, size: 28),
-                    onPressed: () => DefaultTabController.of(context).animateTo(1),
+                    onPressed: () =>
+                        DefaultTabController.of(context).animateTo(1),
                   ),
                 ],
               ),
@@ -300,7 +322,10 @@ class _LyricsViewState extends State<_LyricsView> {
     try {
       final data = await context.client.lyric(widget.songId);
       parsed = LyricParser.parse(
-          raw: data.raw, trans: data.trans, yrc: data.yrc);
+        raw: data.raw,
+        trans: data.trans,
+        yrc: data.yrc,
+      );
     } catch (_) {
       parsed = null;
     }
@@ -335,8 +360,7 @@ class _LyricsViewState extends State<_LyricsView> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || !_controller.hasClients) return;
             final max = _controller.position.maxScrollExtent;
-            final target =
-                (idx * _lineHeight - 160).clamp(0.0, max);
+            final target = (idx * _lineHeight - 160).clamp(0.0, max);
             _controller.animateTo(
               target,
               duration: MotionDur.normal,
@@ -357,12 +381,15 @@ class _LyricsViewState extends State<_LyricsView> {
                     line.text,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: active ? cs.onSurface : cs.onSurfaceVariant,
-                          fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                        ),
+                      color: active ? cs.onSurface : cs.onSurfaceVariant,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                    ),
                   );
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Spacing.s24, vertical: Spacing.s8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: Spacing.s24,
+                vertical: Spacing.s8,
+              ),
               child: Column(
                 children: [
                   AnimatedOpacity(
@@ -377,9 +404,7 @@ class _LyricsViewState extends State<_LyricsView> {
                       child: Text(
                         line.trans!,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
+                        style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(color: cs.primary),
                       ),
                     ),
@@ -404,11 +429,11 @@ class _LyricsViewState extends State<_LyricsView> {
           Text(
             c.ch,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: c.time <= t
-                      ? (active ? cs.primary : cs.onSurfaceVariant)
-                      : cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: c.time <= t
+                  ? (active ? cs.primary : cs.onSurfaceVariant)
+                  : cs.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
           ),
       ],
     );
@@ -423,7 +448,9 @@ class _QueueView extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = context.player;
     final cs = Theme.of(context).colorScheme;
-    if (!player.hasQueue) return const EmptyState(text: '队列为空', icon: Icons.queue_music);
+    if (!player.hasQueue) {
+      return const EmptyState(text: '队列为空', icon: Icons.queue_music);
+    }
     return AnimatedBuilder(
       animation: player,
       builder: (context, _) => ListView.builder(
@@ -433,29 +460,36 @@ class _QueueView extends StatelessWidget {
           final s = player.queue[i];
           final active = i == player.index;
           return ListTile(
-            leading: Text('${i + 1}',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: active ? cs.primary : cs.outline)),
-            title: Text(s.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: active ? cs.primary : cs.onSurface)),
-            subtitle: Text(s.artistText, maxLines: 1, overflow: TextOverflow.ellipsis),
+            leading: Text(
+              '${i + 1}',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: active ? cs.primary : cs.outline),
+            ),
+            title: Text(
+              s.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: active ? cs.primary : cs.onSurface),
+            ),
+            subtitle: Text(
+              s.artistText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             trailing: IconButton(
               icon: Icon(Icons.close, size: 18, color: cs.onSurfaceVariant),
               tooltip: '从队列移除',
               onPressed: () => player.removeAt(i),
             ),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
             onTap: () => player.playAt(i),
           );
         },
       ),
     );
   }
-
 }
 
 /// 评论视图（热评）。
@@ -472,6 +506,7 @@ class _CommentsViewState extends State<_CommentsView> {
   List<MusicComment> _comments = [];
   bool _loading = true;
   String? _error;
+  int _loadToken = 0;
 
   @override
   void initState() {
@@ -486,16 +521,22 @@ class _CommentsViewState extends State<_CommentsView> {
   }
 
   Future<void> _load() async {
+    final token = ++_loadToken;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      _comments = await context.client.comments(widget.songId);
+      final comments = await context.client.comments(widget.songId);
+      if (!mounted || token != _loadToken) return;
+      _comments = comments;
     } catch (e) {
+      if (!mounted || token != _loadToken) return;
       _error = e.toString();
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted && token == _loadToken) {
+      setState(() => _loading = false);
+    }
   }
 
   @override
@@ -504,17 +545,31 @@ class _CommentsViewState extends State<_CommentsView> {
     if (_loading) return const LoadingState();
     if (_error != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('评论获取失败'),
-            const SizedBox(height: Spacing.s8),
-            FilledButton(onPressed: _load, child: const Text('重试')),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('评论获取失败'),
+              const SizedBox(height: Spacing.s4),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: Spacing.s12),
+              FilledButton(onPressed: _load, child: const Text('重试')),
+            ],
+          ),
         ),
       );
     }
-    if (_comments.isEmpty) return const EmptyState(text: '暂无热评', icon: Icons.chat_bubble_outline);
+    if (_comments.isEmpty) {
+      return const EmptyState(text: '暂无热评', icon: Icons.chat_bubble_outline);
+    }
     return ListView.builder(
       padding: const EdgeInsets.all(Spacing.s16),
       itemCount: _comments.length,
@@ -525,11 +580,7 @@ class _CommentsViewState extends State<_CommentsView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CoverImage(
-                url: httpsUrl(c.avatarUrl),
-                size: 32,
-                radius: 16,
-              ),
+              CoverImage(url: httpsUrl(c.avatarUrl), size: 32, radius: 16),
               const SizedBox(width: Spacing.s12),
               Expanded(
                 child: Column(
@@ -538,24 +589,30 @@ class _CommentsViewState extends State<_CommentsView> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(c.nickname,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant)),
+                          child: Text(
+                            c.nickname,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
                         ),
-                        Icon(Icons.thumb_up_alt_outlined,
-                            size: 14, color: cs.outline),
+                        Icon(
+                          Icons.thumb_up_alt_outlined,
+                          size: 14,
+                          color: cs.outline,
+                        ),
                         const SizedBox(width: Spacing.s4),
-                        Text('${c.likeCount}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: cs.outline)),
+                        Text(
+                          '${c.likeCount}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: cs.outline),
+                        ),
                       ],
                     ),
                     const SizedBox(height: Spacing.s4),
-                    Text(c.content, style: Theme.of(context).textTheme.bodyMedium),
+                    Text(
+                      c.content,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ],
                 ),
               ),
@@ -566,4 +623,3 @@ class _CommentsViewState extends State<_CommentsView> {
     );
   }
 }
-

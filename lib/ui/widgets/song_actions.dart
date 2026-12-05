@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../app_services.dart';
 import '../../core/net/models.dart';
+import '../../core/platform/download_directory.dart';
 import '../tokens.dart';
 import 'common.dart';
 
@@ -30,7 +30,11 @@ class SongActions {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                  Spacing.s16, Spacing.s16, Spacing.s16, Spacing.s8),
+                Spacing.s16,
+                Spacing.s16,
+                Spacing.s16,
+                Spacing.s8,
+              ),
               child: Row(
                 children: [
                   CoverRef(url: song.picUrl),
@@ -39,17 +43,17 @@ class SongActions {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(song.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(sheetCtx).textTheme.titleMedium),
+                        Text(
+                          song.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(sheetCtx).textTheme.titleMedium,
+                        ),
                         Text(
                           song.artistText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(sheetCtx)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(sheetCtx).textTheme.bodySmall
                               ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
@@ -61,8 +65,7 @@ class SongActions {
             const Divider(),
             _action(sheetCtx, Icons.play_circle_outlined, '播放', () {
               Navigator.pop(sheetCtx);
-              context.player
-                  .playQueue(contextSongs, start: startIndex);
+              context.player.playQueue(contextSongs, start: startIndex);
             }),
             _action(sheetCtx, Icons.download_outlined, '下载', () {
               Navigator.pop(sheetCtx);
@@ -84,13 +87,18 @@ class SongActions {
   }
 
   static Widget _action(
-      BuildContext ctx, IconData icon, String label, VoidCallback onTap) {
+    BuildContext ctx,
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) {
     return ListTile(
       leading: Icon(icon),
       title: Text(label, style: Theme.of(ctx).textTheme.bodyMedium),
       onTap: onTap,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md)),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
     );
   }
 
@@ -98,8 +106,9 @@ class SongActions {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(msg), behavior: SnackBarBehavior.floating));
+      ..showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
   }
 
   static Future<void> _toggleLike(BuildContext root, Song song) async {
@@ -121,9 +130,7 @@ class SongActions {
     final quality = root.settings.quality;
     _toast(root, '开始下载…');
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final ddir = Directory(p.join(dir.path, 'downloads'))
-        ..createSync(recursive: true);
+      final ddir = await DownloadDirectory.ensure();
       final file = File(p.join(ddir.path, '${song.id}.mp3'));
       if (file.existsSync()) {
         if (root.mounted) _toast(root, '已下载过');
@@ -134,11 +141,9 @@ class SongActions {
         if (root.mounted) _toast(root, '无版权或需要 VIP，无法下载');
         return;
       }
-      final dio = Dio()
-        ..options.headers['Cookie'] = storage.cookieString;
+      final dio = Dio()..options.headers['Cookie'] = storage.cookieString;
       await dio.download(url, file.path);
-      final list =
-          storage.downloads.where((e) => e['id'] != song.id).toList();
+      final list = storage.downloads.where((e) => e['id'] != song.id).toList();
       list.insert(0, {
         'id': song.id,
         'name': song.name,
@@ -155,8 +160,7 @@ class SongActions {
     }
   }
 
-  static Future<void> _addToLocalPlaylist(
-      BuildContext root, Song song) async {
+  static Future<void> _addToLocalPlaylist(BuildContext root, Song song) async {
     final storage = root.storage;
     final playlists = storage.localPlaylists
         .map((e) => Map<String, dynamic>.from(e))
@@ -172,26 +176,36 @@ class SongActions {
             children: [
               Padding(
                 padding: const EdgeInsets.all(Spacing.s16),
-                child: Text('加入歌单',
-                    style: Theme.of(sheetCtx).textTheme.titleMedium),
+                child: Text(
+                  '加入歌单',
+                  style: Theme.of(sheetCtx).textTheme.titleMedium,
+                ),
               ),
               ListTile(
                 leading: Icon(Icons.add, color: cs.primary),
                 title: const Text('新建歌单'),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md)),
-                onTap: () => Navigator.pop(
-                    sheetCtx, <String, dynamic>{'id': -1, 'is_new': true}),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, <String, dynamic>{
+                  'id': -1,
+                  'is_new': true,
+                }),
               ),
               for (final pl in playlists)
                 ListTile(
                   leading: const Icon(Icons.queue_music),
-                  title: Text(pl['name'] as String? ?? '未命名歌单',
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: Text(
+                    pl['name'] as String? ?? '未命名歌单',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   subtitle: Text(
-                      '${((pl['tracks'] as List?) ?? const []).length} 首'),
+                    '${((pl['tracks'] as List?) ?? const []).length} 首',
+                  ),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md)),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
                   onTap: () => Navigator.pop(sheetCtx, pl),
                 ),
               const SizedBox(height: Spacing.s8),
@@ -239,7 +253,10 @@ class SongActions {
   }
 
   static Future<String?> _inputName(
-      BuildContext context, String title, String defaultValue) async {
+    BuildContext context,
+    String title,
+    String defaultValue,
+  ) async {
     final ctrl = TextEditingController(text: defaultValue);
     try {
       return await showDialog<String>(
@@ -249,12 +266,13 @@ class SongActions {
           content: TextField(controller: ctrl, autofocus: true),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(dialogCtx),
-                child: const Text('取消')),
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('取消'),
+            ),
             FilledButton(
-                onPressed: () =>
-                    Navigator.pop(dialogCtx, ctrl.text.trim()),
-                child: const Text('确定')),
+              onPressed: () => Navigator.pop(dialogCtx, ctrl.text.trim()),
+              child: const Text('确定'),
+            ),
           ],
         ),
       );
