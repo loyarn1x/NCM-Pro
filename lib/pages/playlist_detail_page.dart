@@ -1,0 +1,194 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_services.dart';
+import '../../core/net/models.dart';
+import '../ui/tokens.dart';
+import '../ui/widgets/common.dart';
+import '../ui/widgets/song_actions.dart';
+
+/// 歌单详情：封面头 + 播放全部 + 歌曲列表（懒加载 SliverList）。
+class PlaylistDetailPage extends StatefulWidget {
+  const PlaylistDetailPage({super.key, required this.playlist});
+
+  final Playlist playlist;
+
+  @override
+  State<PlaylistDetailPage> createState() => _PlaylistDetailPageState();
+}
+
+class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
+  List<Song> _songs = [];
+  bool _loading = true;
+  String? _error;
+  String? _headerText;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = await context.client.playlistDetail(widget.playlist.id);
+      if (!mounted) return;
+      _songs = d.tracks;
+      _headerText = d.playlist.desc.isNotEmpty ? d.playlist.desc : null;
+    } catch (e) {
+      _error = e.toString();
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.playlist.name)),
+        body: const LoadingState(),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.playlist.name)),
+        body: ErrorState(message: _error!, onRetry: _load),
+      );
+    }
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 260,
+            backgroundColor: cs.surfaceContainer,
+            flexibleSpace: FlexibleSpaceBar(
+              background: _HeaderCover(url: widget.playlist.picUrl),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.playlist.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineMedium
+                        ?.copyWith(fontSize: 22),
+                  ),
+                  const SizedBox(height: Spacing.s4),
+                  Text(
+                    '${widget.playlist.author.isNotEmpty ? widget.playlist.author : '网易云音乐'} · ${_songs.length} 首',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  if (_headerText != null) ...[
+                    const SizedBox(height: Spacing.s8),
+                    Text(
+                      _headerText!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                  const SizedBox(height: Spacing.s12),
+                  FilledButton.icon(
+                    onPressed: _songs.isEmpty
+                        ? null
+                        : () => context.player.playQueue(_songs),
+                    icon: const Icon(Icons.play_arrow, size: 18),
+                    label: const Text('播放全部'),
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_songs.isEmpty)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: Spacing.s32),
+                child: EmptyState(text: '歌单为空'),
+              ),
+            )
+          else
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => SongTile(
+                  song: _songs[i],
+                  index: i + 1,
+                  onTap: () => context.player.playQueue(_songs, start: i),
+                  onLongPress: () => SongActions.show(
+                    context,
+                    _songs[i],
+                    contextSongs: _songs,
+                    startIndex: i,
+                  ),
+                ),
+                childCount: _songs.length,
+              ),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 140)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 顶部大图：图片铺满宽度，底部渐隐到主题表面色，保证标题可读。
+class _HeaderCover extends StatelessWidget {
+  const _HeaderCover({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (url.isEmpty)
+          ColoredBox(
+            color: cs.surfaceContainerHigh,
+            child: Icon(Icons.queue_music, size: 72, color: cs.outline),
+          )
+        else
+          NetImage(
+            url: url,
+            fit: BoxFit.cover,
+            errorWidget: ColoredBox(
+              color: cs.surfaceContainerHigh,
+              child: Icon(Icons.music_note, size: 72, color: cs.outline),
+            ),
+          ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.transparent,
+                cs.surface.withValues(alpha: 0.35),
+                cs.surface,
+              ],
+              stops: const [0.45, 0.8, 1],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
