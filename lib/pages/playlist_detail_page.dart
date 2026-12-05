@@ -66,7 +66,14 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
             pinned: true,
             expandedHeight: 260,
             backgroundColor: cs.surfaceContainer,
+            // 折叠后顶栏保留歌单名，任何歌单详情都能确认当前所在歌单。
             flexibleSpace: FlexibleSpaceBar(
+              title: Text(
+                widget.playlist.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16),
+              ),
               background: _HeaderCover(url: widget.playlist.picUrl),
             ),
           ),
@@ -78,17 +85,13 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                 children: [
                   Text(
                     widget.playlist.name,
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineMedium
+                    style: Theme.of(context).textTheme.headlineMedium
                         ?.copyWith(fontSize: 22),
                   ),
                   const SizedBox(height: Spacing.s4),
                   Text(
                     '${widget.playlist.author.isNotEmpty ? widget.playlist.author : '网易云音乐'} · ${_songs.length} 首',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
+                    style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   if (_headerText != null) ...[
@@ -97,9 +100,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                       _headerText!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
+                      style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ],
@@ -111,7 +112,8 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                     icon: const Icon(Icons.play_arrow, size: 18),
                     label: const Text('播放全部'),
                     style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44)),
+                      minimumSize: const Size(0, 44),
+                    ),
                   ),
                 ],
               ),

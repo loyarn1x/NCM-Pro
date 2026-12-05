@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_services.dart';
 import '../../core/net/models.dart';
 import '../../core/state/auth_controller.dart';
+import '../ui/motion/app_page_route.dart';
 import '../ui/tokens.dart';
 import '../ui/widgets/common.dart';
 import '../ui/widgets/song_actions.dart';
@@ -85,8 +86,7 @@ class _HomePageState extends State<HomePage> {
     if (mounted) {
       setState(() {
         _loading = false;
-        _error =
-            (_playlists.isEmpty && _toplists.isEmpty) ? '部分内容加载失败' : null;
+        _error = (_playlists.isEmpty && _toplists.isEmpty) ? '部分内容加载失败' : null;
       });
     }
   }
@@ -107,7 +107,7 @@ class _HomePageState extends State<HomePage> {
         onRefresh: _loadAll,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 140),
+          padding: const EdgeInsets.only(bottom: 168),
           children: [
             _quickEntries(context),
             _dailySection(context),
@@ -116,9 +116,11 @@ class _HomePageState extends State<HomePage> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.all(Spacing.s16),
-                child: Text(_error!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.outline)),
+                child: Text(
+                  _error!,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.outline),
+                ),
               ),
           ],
         ),
@@ -132,31 +134,39 @@ class _HomePageState extends State<HomePage> {
       (
         Icons.rocket_outlined,
         '每日推荐',
-        () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const DailyPage())),
+        () =>
+            Navigator.of(context)
+                .push(AppPageRoute(builder: (_) => const DailyPage())),
       ),
       (
         Icons.emoji_events_outlined,
         '排行榜',
-        () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const RankingPage())),
+        () =>
+            Navigator.of(context)
+                .push(AppPageRoute(builder: (_) => const RankingPage())),
       ),
       (
         Icons.podcasts_outlined,
         '电台',
-        () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const RadioPage())),
+        () =>
+            Navigator.of(context)
+                .push(AppPageRoute(builder: (_) => const RadioPage())),
       ),
       (
         Icons.cloud_outlined,
         '云盘',
-        () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const CloudPage())),
+        () =>
+            Navigator.of(context)
+                .push(AppPageRoute(builder: (_) => const CloudPage())),
       ),
     ];
     return Padding(
-      padding:
-          const EdgeInsets.fromLTRB(Spacing.s16, Spacing.s8, Spacing.s16, 0),
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.s16,
+        Spacing.s8,
+        Spacing.s16,
+        0,
+      ),
       child: Row(
         children: [
           for (final (icon, label, onTap) in entries)
@@ -170,13 +180,13 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Icon(icon, size: 22, color: cs.primary),
                       const SizedBox(height: Spacing.s4),
-                      Text(label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: cs.onSurface)),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: cs.onSurface),
+                      ),
                     ],
                   ),
                 ),
@@ -274,9 +284,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openPlaylist(Playlist p) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => PlaylistDetailPage(playlist: p)),
-    );
+    Navigator.of(context)
+        .push(AppPageRoute(builder: (_) => PlaylistDetailPage(playlist: p)));
   }
 }
 
@@ -295,17 +304,19 @@ class _DailyCard extends StatelessWidget {
         children: [
           CoverImage(url: song.picUrl, size: 96, radius: AppRadius.md),
           const SizedBox(height: Spacing.s4),
-          Text(song.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall),
-          Text(song.artistText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: cs.onSurfaceVariant)),
+          Text(
+            song.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          Text(
+            song.artistText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: cs.onSurfaceVariant),
+          ),
         ],
       ),
     );

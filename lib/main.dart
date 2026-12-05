@@ -3,14 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import 'app_services.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
-import 'pages/search_page.dart';
-import 'pages/settings_page.dart';
 import 'pages/mini_player_bar.dart';
 import 'pages/player_overlay_page.dart';
+import 'pages/search_page.dart';
+import 'pages/settings_page.dart';
 import 'ui/layout/adaptive_scaffold.dart';
 import 'ui/layout/breakpoints.dart';
-import 'ui/motion/curves.dart';
+import 'ui/motion/app_page_route.dart';
+import 'ui/navigation/app_route_observer.dart';
 import 'ui/tokens.dart';
+
+/// 根导航：播放页需要从任意页面打开，因此用全局 key 统一 push。
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+void openPlayerPage() {
+  final nav = appNavigatorKey.currentState;
+  if (nav == null || AppRouteObserver.instance.playerOpen) return;
+  nav.push<void>(AppPlayerRoute(builder: (_) => const PlayerOverlayPage()));
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,9 +43,14 @@ class NcmProApp extends StatelessWidget {
           child: MaterialApp(
             title: 'NCM Pro',
             debugShowCheckedModeBanner: false,
+            navigatorKey: appNavigatorKey,
             theme: buildLightTheme(),
             darkTheme: buildDarkTheme(),
             themeMode: settings.isDark ? ThemeMode.dark : ThemeMode.light,
+            navigatorObservers: [AppRouteObserver.instance],
+            // 迷你播放条放在 Navigator 之上：所有页面（歌单/每日推荐/搜索等）
+            // 都能看到播放状态，并且不影响各页面自身布局。
+            builder: (context, child) => _GlobalMiniPlayer(child: child),
             home: const RootShell(),
           ),
         );
@@ -44,6 +59,80 @@ class NcmProApp extends StatelessWidget {
   }
 }
 
+/// 全应用常驻迷你播放条。
+class _GlobalMiniPlayer extends StatelessWidget {
+  const _GlobalMiniPlayer({this.child});
+
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        AppServices.instance.player,
+        AppRouteObserver.instance,
+      ]),
+      builder: (context, _) {
+        final player = AppServices.instance.player;
+        final routes = AppRouteObserver.instance;
+        final wide = windowSizeOf(context) != WindowSize.compact;
+        final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+        final show =
+            player.hasQueue &&
+            !routes.playerOpen &&
+            !routes.modalOpen &&
+            !keyboardOpen;
+
+        final double bottom;
+        final double left;
+        final double right;
+        if (routes.isRoot && !wide) {
+          // 紧贴底部导航栏上沿，不再留过大空隙。
+          final navHeight = Theme.of(context).navigationBarTheme.height ?? 72;
+          bottom =
+              navHeight +
+              MediaQuery.paddingOf(context).bottom +
+              AppLayout.miniPlayerGap;
+          left = Spacing.s12;
+          right = Spacing.s12;
+        } else if (routes.isRoot && wide) {
+          bottom = Spacing.s16;
+          left = 92;
+          right = Spacing.s16;
+        } else {
+          bottom = MediaQuery.paddingOf(context).bottom + Spacing.s8;
+          left = Spacing.s12;
+          right = Spacing.s12;
+        }
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ?child,
+            if (show)
+              Positioned(
+                left: left,
+                right: right,
+                bottom: bottom,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: GestureDetector(
+                      onTap: openPlayerPage,
+                      child: const MiniPlayerBar(),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 主 Tab 容器：四个一级页面由 [AdaptiveScaffold] 负责动画切换。
 class RootShell extends StatelessWidget {
   const RootShell({super.key});
 
@@ -63,88 +152,6 @@ class RootShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = context.player;
-    final wide = windowSizeOf(context) != WindowSize.compact;
-    return AnimatedBuilder(
-      animation: player,
-      builder: (context, _) {
-        final overlay = player.showOverlay;
-        return PopScope(
-          // 播放页是覆盖层而非路由：返回键应先关闭播放页。
-          canPop: !overlay,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && player.showOverlay) {
-              player.showOverlayPage(false);
-            }
-          },
-          child: Stack(
-            children: [
-              const AdaptiveScaffold(
-                destinations: _destinations,
-                pages: _pages,
-              ),
-              if (!overlay && player.hasQueue)
-                Positioned(
-                  left: wide ? 92 : 12,
-                  right: 12,
-                  bottom: wide ? 16 : 96,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: GestureDetector(
-                        onTap: () => player.showOverlayPage(true),
-                        child: const MiniPlayerBar(),
-                      ),
-                    ),
-                  ),
-                ),
-              // 播放页覆盖层：入场快速上滑，关闭即移除（无退场等待）。
-              if (overlay)
-                const _SlideIn(
-                  key: ValueKey('overlay'),
-                  child: PlayerOverlayPage(),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// 入场专用上滑（150ms，easeOutCubic）：无退场动画，关闭即移除。
-class _SlideIn extends StatefulWidget {
-  const _SlideIn({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  State<_SlideIn> createState() => _SlideInState();
-}
-
-class _SlideInState extends State<_SlideIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: MotionDur.normal)..forward();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, child) {
-        final v = CurvedAnimation(parent: _c, curve: MotionCurve.standard).value;
-        return Transform.translate(
-          offset: Offset(0, (1 - v) * 80),
-          child: child,
-        );
-      },
-      child: widget.child,
-    );
+    return const AdaptiveScaffold(destinations: _destinations, pages: _pages);
   }
 }

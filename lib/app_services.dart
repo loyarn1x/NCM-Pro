@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'core/net/netease_client.dart';
 import 'core/state/auth_controller.dart';
+import 'core/state/player_audio_handler.dart';
 import 'core/state/player_controller.dart';
 import 'core/state/settings_controller.dart';
 import 'core/storage/app_storage.dart';
@@ -40,7 +46,34 @@ class AppServices {
       settings: settings,
       storage: storage,
     )..init();
+    // 登录态变化后刷新收藏高亮。
+    auth.addListener(() {
+      if (auth.isLoggedIn) unawaited(player.refreshLikedState());
+    });
     ready = true;
+    unawaited(_initAudioService());
+  }
+
+  /// 注册系统媒体会话（Android 通知栏 / 锁屏 / 蓝牙耳机按键）。
+  Future<void> _initAudioService() async {
+    if (kIsWeb) return;
+    // widget 测试环境没有平台插件，跳过。
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    try {
+      await AudioService.init(
+        builder: () => PlayerAudioHandler(player),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'pro.ncm.ncm_pro.audio',
+          androidNotificationChannelName: '播放控制',
+          androidNotificationChannelDescription: 'NCM Pro 播放状态与媒体控制',
+          androidNotificationOngoing: false,
+          androidStopForegroundOnPause: false,
+        ),
+      );
+    } catch (_) {
+      // 媒体会话不可用时不影响应用内播放。
+    }
   }
 }
 

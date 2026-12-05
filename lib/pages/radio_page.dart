@@ -80,13 +80,13 @@ class _RadioPageState extends State<RadioPage> {
       body: _loading
           ? const LoadingState()
           : _error != null
-              ? ErrorState(
-                  message: _error!,
-                  onRetry: hasShow ? () => _loadPrograms(_selected!.id) : _load,
-                )
-              : hasShow
-                  ? _programList(context)
-                  : _showList(context),
+          ? ErrorState(
+              message: _error!,
+              onRetry: hasShow ? () => _loadPrograms(_selected!.id) : _load,
+            )
+          : hasShow
+          ? _programList(context)
+          : _showList(context),
     );
   }
 
@@ -99,8 +99,7 @@ class _RadioPageState extends State<RadioPage> {
       children: [
         for (final s in _shows)
           ListTile(
-            leading:
-                CoverImage(url: s.picUrl, size: 56, radius: AppRadius.md),
+            leading: CoverImage(url: s.picUrl, size: 56, radius: AppRadius.md),
             title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
               s.desc.isEmpty ? '电台' : s.desc,
@@ -109,7 +108,8 @@ class _RadioPageState extends State<RadioPage> {
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md)),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
             onTap: () => setState(() {
               _selected = s;
               _loadPrograms(s.id);
@@ -126,22 +126,30 @@ class _RadioPageState extends State<RadioPage> {
       children: [
         for (var i = 0; i < _programs.length; i++)
           ListTile(
-            leading: Text('${i + 1}',
-                style: TextStyle(color: cs.outline, fontSize: 16)),
-            title: Text(_programs[i].name,
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            leading: Text(
+              '${i + 1}',
+              style: TextStyle(color: cs.outline, fontSize: 16),
+            ),
+            title: Text(
+              _programs[i].name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             subtitle: _programs[i].artist.isNotEmpty
-                ? Text(_programs[i].artist,
+                ? Text(
+                    _programs[i].artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        TextStyle(color: cs.onSurfaceVariant, fontSize: 13))
-                : Text(formatMs(_programs[i].duration),
-                    style: TextStyle(
-                        color: cs.onSurfaceVariant, fontSize: 13)),
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                  )
+                : Text(
+                    formatMs(_programs[i].duration),
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                  ),
             trailing: Icon(Icons.play_circle_outline, color: cs.primary),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md)),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
             onTap: () => _playProgram(i),
           ),
       ],
@@ -155,8 +163,10 @@ class _RadioPageState extends State<RadioPage> {
       return;
     }
     try {
-      final url = await context.client
-          .songUrl(prog.songId, br: context.settings.quality);
+      final url = await context.client.songUrl(
+        prog.songId,
+        br: context.settings.quality,
+      );
       if (!mounted) return;
       if (url == null) {
         _snack('暂无法获取节目音频');
@@ -179,8 +189,6 @@ class _RadioPageState extends State<RadioPage> {
   }
 
   void _snack(String msg) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
+    showAppSnackBar(context, msg);
   }
 }

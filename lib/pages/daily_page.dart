@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_services.dart';
 import '../../core/net/models.dart';
+import '../ui/motion/app_page_route.dart';
 import '../ui/tokens.dart';
 import '../ui/widgets/common.dart';
 import '../ui/widgets/song_actions.dart';
@@ -56,68 +57,72 @@ class _DailyPageState extends State<DailyPage> {
       body: _loading
           ? const LoadingState()
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.rocket_outlined, size: 56, color: cs.outline),
-                      const SizedBox(height: Spacing.s16),
-                      Text(_error!,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium),
-                      if (!context.auth.isLoggedIn) ...[
-                        const SizedBox(height: Spacing.s16),
-                        FilledButton(
-                          onPressed: () async {
-                            await Navigator.of(context).push(
-                                MaterialPageRoute(
-                                    builder: (_) => const LoginPage()));
-                            if (mounted) _load();
-                          },
-                          child: const Text('去登录'),
-                        ),
-                      ] else ...[
-                        const SizedBox(height: Spacing.s16),
-                        FilledButton(
-                          onPressed: _load,
-                          child: const Text('重试'),
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.rocket_outlined, size: 56, color: cs.outline),
+                  const SizedBox(height: Spacing.s16),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  if (!context.auth.isLoggedIn) ...[
+                    const SizedBox(height: Spacing.s16),
+                    FilledButton(
+                      onPressed: () async {
+                        await Navigator.of(
+                          context,
+                        ).push(AppPageRoute(builder: (_) => const LoginPage()));
+                        if (mounted) _load();
+                      },
+                      child: const Text('去登录'),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: Spacing.s16),
+                    FilledButton(onPressed: _load, child: const Text('重试')),
+                  ],
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: StaggeredListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Spacing.s16,
+                      Spacing.s8,
+                      Spacing.s16,
+                      Spacing.s8,
+                    ),
+                    child: Row(
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () => context.player.playQueue(_songs),
+                          icon: const Icon(Icons.play_arrow, size: 18),
+                          label: Text('播放全部 ${_songs.length}'),
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: StaggeredListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            Spacing.s16, Spacing.s8, Spacing.s16, Spacing.s8),
-                        child: Row(
-                          children: [
-                            FilledButton.icon(
-                              onPressed: () =>
-                                  context.player.playQueue(_songs),
-                              icon: const Icon(Icons.play_arrow, size: 18),
-                              label: Text('播放全部 ${_songs.length}'),
-                            ),
-                          ],
-                        ),
+                  for (var i = 0; i < _songs.length; i++)
+                    SongTile(
+                      song: _songs[i],
+                      index: i + 1,
+                      onTap: () => context.player.playQueue(_songs, start: i),
+                      onLongPress: () => SongActions.show(
+                        context,
+                        _songs[i],
+                        contextSongs: _songs,
+                        startIndex: i,
                       ),
-                      for (var i = 0; i < _songs.length; i++)
-                        SongTile(
-                          song: _songs[i],
-                          index: i + 1,
-                          onTap: () =>
-                              context.player.playQueue(_songs, start: i),
-                          onLongPress: () => SongActions.show(
-                              context, _songs[i],
-                              contextSongs: _songs, startIndex: i),
-                        ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
+              ),
+            ),
     );
   }
 }

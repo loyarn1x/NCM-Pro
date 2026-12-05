@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -21,6 +22,7 @@ class SongActions {
     int startIndex = 0,
   }) {
     final cs = Theme.of(context).colorScheme;
+    unawaited(context.player.refreshLikedState());
     showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
@@ -71,10 +73,21 @@ class SongActions {
               Navigator.pop(sheetCtx);
               _download(context, song);
             }),
-            _action(sheetCtx, Icons.favorite_border, '收藏 / 取消收藏', () {
-              Navigator.pop(sheetCtx);
-              _toggleLike(context, song);
-            }),
+            AnimatedBuilder(
+              animation: context.player,
+              builder: (_, _) {
+                final liked = context.player.isLiked(song.id);
+                return _action(
+                  sheetCtx,
+                  liked ? Icons.favorite : Icons.favorite_border,
+                  liked ? '取消收藏' : '收藏',
+                  () {
+                    Navigator.pop(sheetCtx);
+                    _toggleLike(context, song);
+                  },
+                );
+              },
+            ),
             _action(sheetCtx, Icons.playlist_add, '加入本地歌单', () {
               Navigator.pop(sheetCtx);
               _addToLocalPlaylist(context, song);
@@ -104,11 +117,7 @@ class SongActions {
 
   static void _toast(BuildContext context, String msg) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
-      );
+    showAppSnackBar(context, msg);
   }
 
   static Future<void> _toggleLike(BuildContext root, Song song) async {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_services.dart';
 import '../../core/net/models.dart';
 import '../../core/net/netease_client.dart';
+import '../ui/motion/app_page_route.dart';
 import '../ui/motion/curves.dart';
 import '../ui/tokens.dart';
 import '../ui/widgets/common.dart';
@@ -84,14 +85,7 @@ class _SearchPageState extends State<SearchPage> {
   Future<void> _doSearch([String? keyword]) async {
     final kw = (keyword ?? _ctrl.text).trim();
     if (kw.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('请输入搜索关键词'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      showAppSnackBar(context, '请输入搜索关键词');
       return;
     }
     // 从历史词/歌手名进入时，同步输入框内容。
@@ -356,9 +350,8 @@ class _SearchPageState extends State<SearchPage> {
   );
 
   void _openPlaylist(Playlist p) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => PlaylistDetailPage(playlist: p)));
+    Navigator.of(context)
+        .push(AppPageRoute(builder: (_) => PlaylistDetailPage(playlist: p)));
   }
 
   /// 计算当前有效的 Tab（结果里不存在的类别自动回退）。
@@ -441,7 +434,7 @@ class _SearchPageState extends State<SearchPage> {
     switch (tab) {
       case _Tab.songs:
         return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 140),
+          padding: const EdgeInsets.only(bottom: 168),
           itemCount: r.songs.length,
           itemBuilder: (context, i) {
             final s = r.songs[i];
@@ -460,7 +453,7 @@ class _SearchPageState extends State<SearchPage> {
         );
       case _Tab.playlists:
         return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 140),
+          padding: const EdgeInsets.only(bottom: 168),
           itemCount: r.playlists.length,
           itemBuilder: (context, i) {
             final p = r.playlists[i];
@@ -479,16 +472,14 @@ class _SearchPageState extends State<SearchPage> {
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PlaylistDetailPage(playlist: p),
-                ),
+                AppPageRoute(builder: (_) => PlaylistDetailPage(playlist: p)),
               ),
             );
           },
         );
       case _Tab.artists:
         return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 140),
+          padding: const EdgeInsets.only(bottom: 168),
           itemCount: r.artists.length,
           itemBuilder: (context, i) {
             final a = r.artists[i];
@@ -529,7 +520,7 @@ class _SearchPageState extends State<SearchPage> {
         );
       case _Tab.radios:
         return ListView.builder(
-          padding: const EdgeInsets.only(bottom: 140),
+          padding: const EdgeInsets.only(bottom: 168),
           itemCount: r.radios.length,
           itemBuilder: (context, i) {
             final rsh = r.radios[i];
@@ -553,9 +544,9 @@ class _SearchPageState extends State<SearchPage> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => RadioPage(initialShow: rsh)),
-              ),
+              onTap: () => Navigator.of(
+                context,
+              ).push(AppPageRoute(builder: (_) => RadioPage(initialShow: rsh))),
             );
           },
         );

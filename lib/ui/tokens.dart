@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion/app_page_route.dart';
+
 /// ─── MD3 全量规范主题（唯一主题来源）─────────────────────────
 /// 所有颜色一律取自 ColorScheme 角色，禁止页面自定义颜色。
 /// 间距/圆角仍走 4pt 栅格 Token。
@@ -15,12 +17,21 @@ abstract final class Spacing {
   static const double s48 = 48;
 }
 
+/// 固定布局尺寸。
+abstract final class AppLayout {
+  /// 迷你播放条高度。
+  static const double miniPlayerHeight = 64;
+
+  /// 迷你播放条与导航/屏幕底部的间距。
+  static const double miniPlayerGap = 4;
+}
+
 /// 圆角阶梯（MD3 shape scale）。
 abstract final class AppRadius {
-  static const double sm = 8;   // xs
-  static const double md = 12;  // s
-  static const double lg = 16;  // m
-  static const double xl = 28;  // l
+  static const double sm = 8; // xs
+  static const double md = 12; // s
+  static const double lg = 16; // m
+  static const double xl = 28; // l
   static const double sheet = 28; // bottom sheet 规范值
 }
 
@@ -53,27 +64,53 @@ ThemeData _build(Brightness brightness) {
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
     visualDensity: VisualDensity.standard,
-    fontFamilyFallback: const ['Microsoft YaHei UI', 'PingFang SC', 'sans-serif'],
+    fontFamilyFallback: const [
+      'Microsoft YaHei UI',
+      'PingFang SC',
+      'sans-serif',
+    ],
   );
 
   final text = base.textTheme.copyWith(
     // MD3 文字阶梯：headline/title/body/label 全部显式规范化。
     displaySmall: base.textTheme.displaySmall?.copyWith(
-        fontSize: 36, fontWeight: FontWeight.w400, letterSpacing: 0),
+      fontSize: 36,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0,
+    ),
     headlineMedium: base.textTheme.headlineMedium?.copyWith(
-        fontSize: 28, fontWeight: FontWeight.w400),
-    titleLarge:
-        base.textTheme.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w600),
-    titleMedium:
-        base.textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+      fontSize: 28,
+      fontWeight: FontWeight.w400,
+    ),
+    titleLarge: base.textTheme.titleLarge?.copyWith(
+      fontSize: 22,
+      fontWeight: FontWeight.w600,
+    ),
+    titleMedium: base.textTheme.titleMedium?.copyWith(
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+    ),
     bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 14),
     bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 12),
-    labelLarge:
-        base.textTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
+    labelLarge: base.textTheme.labelLarge?.copyWith(
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+    ),
   );
 
   return base.copyWith(
     textTheme: text,
+    // 全平台统一页面转场：同一条曲线、同一时长。
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: AppPageTransitionsBuilder(),
+        TargetPlatform.iOS: AppPageTransitionsBuilder(),
+        TargetPlatform.windows: AppPageTransitionsBuilder(),
+        TargetPlatform.macOS: AppPageTransitionsBuilder(),
+        TargetPlatform.linux: AppPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: AppPageTransitionsBuilder(),
+      },
+    ),
     // ─── 组件级 MD3 规范绘制 ───
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
@@ -86,22 +123,31 @@ ThemeData _build(Brightness brightness) {
     cardTheme: CardThemeData(
       color: scheme.surfaceContainerLow,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
       margin: EdgeInsets.zero,
     ),
     listTileTheme: ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
       iconColor: scheme.onSurfaceVariant,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: Spacing.s16, vertical: Spacing.s4),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: Spacing.s16,
+        vertical: Spacing.s4,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: scheme.surfaceContainer,
       indicatorColor: scheme.secondaryContainer,
-      iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
           color: states.contains(WidgetState.selected)
               ? scheme.onSecondaryContainer
-              : scheme.onSurfaceVariant)),
+              : scheme.onSurfaceVariant,
+        ),
+      ),
       height: 72,
       elevation: 0,
     ),
@@ -116,16 +162,24 @@ ThemeData _build(Brightness brightness) {
       style: FilledButton.styleFrom(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
         minimumSize: const Size(0, 40),
       ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: scheme.surfaceContainerHigh,
       selectedColor: scheme.secondaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
     ),
-    dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1, space: 1),
+    dividerTheme: DividerThemeData(
+      color: scheme.outlineVariant,
+      thickness: 1,
+      space: 1,
+    ),
     splashFactory: InkSparkle.splashFactory,
   );
 }

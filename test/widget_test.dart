@@ -11,8 +11,10 @@ void main() {
     await AppServices.instance.init();
   });
 
-  Future<void> pumpApp(WidgetTester tester,
-      {Size size = const Size(360, 800)}) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    Size size = const Size(360, 800),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -22,10 +24,9 @@ void main() {
   }
 
   Future<void> tapNav(WidgetTester tester, Type nav, String label) async {
-    await tester.tap(find.descendant(
-      of: find.byType(nav),
-      matching: find.text(label),
-    ));
+    await tester.tap(
+      find.descendant(of: find.byType(nav), matching: find.text(label)),
+    );
     await tester.pump(const Duration(milliseconds: 400));
   }
 
@@ -101,6 +102,54 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pump(const Duration(milliseconds: 200));
     expect(settings.isDark, isTrue);
+  });
+
+  testWidgets('本地歌单可创建、编辑信息并删除', (tester) async {
+    await pumpApp(tester);
+    await tapNav(tester, NavigationBar, '音乐库');
+
+    // 创建：+ -> 本地歌单 -> 填名称/简介 -> 保存
+    await tester.tap(find.byTooltip('新建歌单'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本地歌单'));
+    await tester.pumpAndSettle();
+
+    var fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.at(0), '测试歌单');
+    await tester.enterText(fields.at(1), '测试简介');
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    expect(find.text('测试歌单'), findsOneWidget);
+    expect(find.text('本地 · 0 首 · 测试简介'), findsOneWidget);
+
+    // 编辑信息
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑信息'));
+    await tester.pumpAndSettle();
+    fields = find.byType(TextField);
+    await tester.enterText(fields.at(1), '新简介');
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('本地 · 0 首 · 新简介'), findsOneWidget);
+
+    // 删除
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除歌单'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('测试歌单'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('登录入口路由可打开并返回（ServiceScope 跨路由可达）', (tester) async {

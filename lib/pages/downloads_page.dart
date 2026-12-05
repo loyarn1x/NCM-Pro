@@ -113,14 +113,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: dir.path));
               if (!dialogCtx.mounted) return;
-              ScaffoldMessenger.of(dialogCtx)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(
-                    content: Text('目录路径已复制'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+              showAppSnackBar(dialogCtx, '目录路径已复制');
             },
             child: const Text('复制路径'),
           ),

@@ -6,7 +6,60 @@ import '../../app_services.dart';
 import '../../core/net/models.dart';
 import '../layout/breakpoints.dart';
 import '../motion/curves.dart';
+import '../navigation/app_route_observer.dart';
 import '../tokens.dart';
+
+/// 全局统一浮动提示：始终避开迷你播放条，避免下载等通知遮挡控制条。
+void showAppSnackBar(
+  BuildContext context,
+  String message, {
+  SnackBarAction? action,
+  Duration duration = const Duration(seconds: 2),
+}) {
+  var lifted = false;
+  var lift = 0.0;
+  try {
+    final player = AppServices.instance.player;
+    final routes = AppRouteObserver.instance;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (player.hasQueue &&
+        !routes.playerOpen &&
+        !keyboardOpen &&
+        !routes.modalOpen) {
+      lifted = true;
+      // floating SnackBar 的基准位置已避开底部导航与系统安全区，
+      // 这里只需再抬过迷你条本身。
+      final hasNav =
+          Scaffold.maybeOf(context)?.widget.bottomNavigationBar != null;
+      if (routes.isRoot && hasNav) {
+        lift =
+            AppLayout.miniPlayerGap + AppLayout.miniPlayerHeight + Spacing.s8;
+      } else if (routes.isRoot) {
+        lift = Spacing.s16 + AppLayout.miniPlayerHeight + Spacing.s8;
+      } else {
+        lift = Spacing.s8 + AppLayout.miniPlayerHeight + Spacing.s8;
+      }
+    }
+  } catch (_) {
+    // 服务未就绪（极端启动阶段）时按普通位置展示。
+  }
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: duration,
+        action: action,
+        margin: EdgeInsets.fromLTRB(
+          Spacing.s16,
+          0,
+          Spacing.s16,
+          lifted ? lift : Spacing.s16,
+        ),
+      ),
+    );
+}
 
 /// 网易 CDN 对无 UA（dart:io 默认头）的请求一律 403，
 /// 图片必须带浏览器 UA + Referer 拉取。全局唯一加载器 + 内存缓存。
@@ -15,16 +68,17 @@ class _NetImageFetcher {
 
   static final instance = _NetImageFetcher._();
 
-  final Dio _dio = Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 12),
-    responseType: ResponseType.bytes,
-    headers: {
-      'User-Agent':
-          'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-      'Referer': 'https://music.163.com/',
-    },
-  ));
+  final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 12),
+      responseType: ResponseType.bytes,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        'Referer': 'https://music.163.com/',
+      },
+    ),
+  );
 
   final Map<String, Uint8List> _mem = {};
   final Map<String, Future<Uint8List>> _inflight = {};
@@ -85,17 +139,16 @@ class CoverImage extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final normalized = httpsUrl(url.trim());
     Widget box(Widget child) => Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: child,
-        );
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: child,
+    );
     if (normalized.isEmpty) {
-      return box(
-          Icon(placeholderIcon, size: size * 0.5, color: cs.outline));
+      return box(Icon(placeholderIcon, size: size * 0.5, color: cs.outline));
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
@@ -103,14 +156,23 @@ class CoverImage extends StatelessWidget {
         future: _NetImageFetcher.instance.fetch(normalized),
         builder: (context, snap) {
           if (snap.hasData) {
-            return Image.memory(snap.data!,
-                width: size, height: size, fit: BoxFit.cover,
-                gaplessPlayback: true);
+            return Image.memory(
+              snap.data!,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+            );
           }
           if (snap.hasError) {
             debugPrint('[cover] 加载失败: $normalized -> ${snap.error}');
-            return box(Icon(Icons.broken_image_outlined,
-                size: size * 0.4, color: cs.outline));
+            return box(
+              Icon(
+                Icons.broken_image_outlined,
+                size: size * 0.4,
+                color: cs.outline,
+              ),
+            );
           }
           return box(const SizedBox.shrink());
         },
@@ -143,11 +205,7 @@ class NetImage extends StatelessWidget {
       future: _NetImageFetcher.instance.fetch(normalized),
       builder: (context, snap) {
         if (snap.hasData) {
-          return Image.memory(
-            snap.data!,
-            fit: fit,
-            gaplessPlayback: true,
-          );
+          return Image.memory(snap.data!, fit: fit, gaplessPlayback: true);
         }
         if (snap.hasError) {
           debugPrint('[image] 加载失败: $normalized -> ${snap.error}');
@@ -186,7 +244,9 @@ class SongTile extends StatelessWidget {
       onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: Spacing.s16, vertical: Spacing.s8),
+          horizontal: Spacing.s16,
+          vertical: Spacing.s8,
+        ),
         child: Row(
           children: [
             if (index != null)
@@ -197,9 +257,7 @@ class SongTile extends StatelessWidget {
                     : Text(
                         '$index',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
+                        style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(color: cs.outline),
                       ),
               ),
@@ -214,25 +272,27 @@ class SongTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: playing ? cs.primary : cs.onSurface,
-                          fontWeight: playing ? FontWeight.w600 : FontWeight.normal,
-                        ),
+                      color: playing ? cs.primary : cs.onSurface,
+                      fontWeight: playing ? FontWeight.w600 : FontWeight.normal,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     song.artistText.isEmpty ? song.album : song.artistText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: Spacing.s8),
             Text(
-                _fmt(song.duration),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.outline)),
+              _fmt(song.duration),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: cs.outline),
+            ),
             if (trailing != null) ...[
               const SizedBox(width: Spacing.s4),
               trailing!,
@@ -254,7 +314,9 @@ String formatMs(int ms) {
   final h = s ~/ 3600;
   final m = (s % 3600) ~/ 60;
   final sec = s % 60;
-  if (h > 0) return '$h:${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
+  if (h > 0) {
+    return '$h:${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
+  }
   return '${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
 }
 
@@ -298,9 +360,7 @@ class PlaylistCard extends StatelessWidget {
               playlist.author.isNotEmpty ? playlist.author : '网易云音乐',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
+              style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
@@ -312,7 +372,12 @@ class PlaylistCard extends StatelessWidget {
 
 /// 区块标题。
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.action, this.onAction});
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.action,
+    this.onAction,
+  });
 
   final String title;
   final String? action;
@@ -322,12 +387,20 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Spacing.s16, Spacing.s16, Spacing.s16, Spacing.s12),
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.s16,
+        Spacing.s16,
+        Spacing.s16,
+        Spacing.s12,
+      ),
       child: Row(
         children: [
           Expanded(
-            child: Text(title,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: cs.onSurface)),
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(color: cs.onSurface),
+            ),
           ),
           if (action != null)
             TextButton(
@@ -342,7 +415,13 @@ class SectionHeader extends StatelessWidget {
 
 /// 空状态。
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, this.icon = Icons.inbox_outlined, required this.text, this.buttonText, this.onButton});
+  const EmptyState({
+    super.key,
+    this.icon = Icons.inbox_outlined,
+    required this.text,
+    this.buttonText,
+    this.onButton,
+  });
 
   final IconData icon;
   final String text;
@@ -360,9 +439,12 @@ class EmptyState extends StatelessWidget {
           children: [
             Icon(icon, size: 56, color: cs.outline),
             const SizedBox(height: Spacing.s16),
-            Text(text,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: cs.onSurfaceVariant),
+            ),
             if (buttonText != null) ...[
               const SizedBox(height: Spacing.s16),
               FilledButton(onPressed: onButton, child: Text(buttonText!)),
@@ -390,8 +472,11 @@ class LoadingState extends StatelessWidget {
           const CircularProgressIndicator(),
           if (text != null) ...[
             const SizedBox(height: Spacing.s16),
-            Text(text!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            Text(
+              text!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: cs.onSurfaceVariant),
+            ),
           ],
         ],
       ),
@@ -454,8 +539,7 @@ class StaggeredListView extends StatelessWidget {
       padding: padding,
       physics: physics,
       itemCount: children.length,
-      itemBuilder: (context, i) =>
-          _StaggeredItem(index: i, child: children[i]),
+      itemBuilder: (context, i) => _StaggeredItem(index: i, child: children[i]),
     );
   }
 }
@@ -472,8 +556,10 @@ class _StaggeredItem extends StatefulWidget {
 
 class _StaggeredItemState extends State<_StaggeredItem>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: MotionDur.normal);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: MotionDur.normal,
+  );
 
   @override
   void initState() {
@@ -496,8 +582,17 @@ class _StaggeredItemState extends State<_StaggeredItem>
     return AnimatedBuilder(
       animation: _c,
       builder: (context, child) {
-        final v = CurvedAnimation(parent: _c, curve: MotionCurve.entrance).value;
-        return Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 16), child: child));
+        final v = CurvedAnimation(
+          parent: _c,
+          curve: MotionCurve.entrance,
+        ).value;
+        return Opacity(
+          opacity: v,
+          child: Transform.translate(
+            offset: Offset(0, (1 - v) * 16),
+            child: child,
+          ),
+        );
       },
       child: widget.child,
     );

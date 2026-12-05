@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_services.dart';
+import '../ui/motion/app_page_route.dart';
 import '../ui/motion/curves.dart';
 import '../ui/tokens.dart';
 import 'qr_login_page.dart';
@@ -51,13 +52,21 @@ class LoginPage extends StatelessWidget {
               child: Card(
                 child: ListTile(
                   leading: Icon(methods[i].$1, color: cs.primary, size: 28),
-                  title: Text(methods[i].$2,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  subtitle: Text(methods[i].$3,
-                      style: Theme.of(context).textTheme.bodySmall),
+                  title: Text(
+                    methods[i].$2,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  subtitle: Text(
+                    methods[i].$3,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md)),
-                  trailing: Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: cs.onSurfaceVariant,
+                  ),
                   onTap: methods[i].$4,
                 ),
               ),
@@ -66,9 +75,7 @@ class LoginPage extends StatelessWidget {
           Text(
             '登录后可使用每日推荐、收藏、云盘等功能',
             textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
+            style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
@@ -77,10 +84,9 @@ class LoginPage extends StatelessWidget {
   }
 
   void _open(BuildContext context, Widget page) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    Navigator.of(context).push(AppPageRoute(builder: (_) => page));
   }
 }
-
 
 /// Token 登录页。
 class TokenLoginPage extends StatefulWidget {
@@ -125,13 +131,13 @@ class _TokenLoginPageState extends State<TokenLoginPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('1. 在浏览器打开 music.163.com 并登录\n'
-                  '2. F12 → 应用/存储 → Cookies → 复制 MUSIC_U 的值\n'
-                  '3. 粘贴到下方（完整 Cookie 字符串也可以）',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
+              Text(
+                '1. 在浏览器打开 music.163.com 并登录\n'
+                '2. F12 → 应用/存储 → Cookies → 复制 MUSIC_U 的值\n'
+                '3. 粘贴到下方（完整 Cookie 字符串也可以）',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: cs.onSurfaceVariant, height: 1.6),
+              ),
               const SizedBox(height: Spacing.s16),
               TextField(
                 controller: _tokenCtrl,
@@ -148,14 +154,18 @@ class _TokenLoginPageState extends State<TokenLoginPage> {
                   final auth = context.auth;
                   return FilledButton(
                     onPressed: auth.loggingIn ? null : _doTokenLogin,
-                    style:
-                        FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
                     child: auth.loggingIn
                         ? SizedBox(
                             width: 22,
                             height: 22,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2.4, color: cs.onPrimary))
+                              strokeWidth: 2.4,
+                              color: cs.onPrimary,
+                            ),
+                          )
                         : const Text('登 录'),
                   );
                 },
@@ -245,7 +255,10 @@ class _PasswordLoginPageState extends State<PasswordLoginPage> {
                           width: 22,
                           height: 22,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2.4, color: cs.onPrimary))
+                            strokeWidth: 2.4,
+                            color: cs.onPrimary,
+                          ),
+                        )
                       : const Text('登 录'),
                 ),
               ),
@@ -257,9 +270,7 @@ class _PasswordLoginPageState extends State<PasswordLoginPage> {
               Text(
                 '密码仅本地 MD5 加密传输，不会明文保存',
                 textAlign: TextAlign.center,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
+                style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: cs.outline),
               ),
             ],
@@ -283,8 +294,10 @@ class _StaggeredItem extends StatefulWidget {
 
 class _StaggeredItemState extends State<_StaggeredItem>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: MotionDur.normal);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: MotionDur.normal,
+  );
 
   @override
   void initState() {
@@ -305,12 +318,17 @@ class _StaggeredItemState extends State<_StaggeredItem>
     return AnimatedBuilder(
       animation: _c,
       builder: (context, child) {
-        final v =
-            CurvedAnimation(parent: _c, curve: MotionCurve.standard).value;
+        final v = CurvedAnimation(
+          parent: _c,
+          curve: MotionCurve.standard,
+        ).value;
         return Opacity(
-            opacity: v,
-            child: Transform.translate(
-                offset: Offset(0, (1 - v) * 16), child: child));
+          opacity: v,
+          child: Transform.translate(
+            offset: Offset(0, (1 - v) * 16),
+            child: child,
+          ),
+        );
       },
       child: Padding(
         padding: const EdgeInsets.only(bottom: Spacing.s12),

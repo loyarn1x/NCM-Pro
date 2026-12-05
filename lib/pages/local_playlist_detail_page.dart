@@ -13,7 +13,8 @@ class LocalPlaylistDetailPage extends StatefulWidget {
   final int localId;
 
   @override
-  State<LocalPlaylistDetailPage> createState() => _LocalPlaylistDetailPageState();
+  State<LocalPlaylistDetailPage> createState() =>
+      _LocalPlaylistDetailPageState();
 }
 
 class _LocalPlaylistDetailPageState extends State<LocalPlaylistDetailPage> {
@@ -42,9 +43,13 @@ class _LocalPlaylistDetailPageState extends State<LocalPlaylistDetailPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     if (_pl == null) {
-      return Scaffold(appBar: AppBar(), body: const EmptyState(text: '歌单不存在'));
+      return Scaffold(
+        appBar: AppBar(),
+        body: const EmptyState(text: '歌单不存在'),
+      );
     }
     final name = _pl!['name'] as String? ?? '';
+    final desc = _pl!['desc'] as String? ?? '';
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -53,7 +58,12 @@ class _LocalPlaylistDetailPageState extends State<LocalPlaylistDetailPage> {
             expandedHeight: 180,
             backgroundColor: cs.surfaceContainer,
             flexibleSpace: FlexibleSpaceBar(
-              title: Text(name, style: const TextStyle(fontSize: 16)),
+              title: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16),
+              ),
               background: Container(
                 color: cs.primaryContainer.withValues(alpha: 0.35),
                 child: Icon(Icons.queue_music, size: 72, color: cs.primary),
@@ -63,23 +73,38 @@ class _LocalPlaylistDetailPageState extends State<LocalPlaylistDetailPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(Spacing.s16),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text('本地歌单 · ${_songs.length} 首',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: cs.onSurfaceVariant)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '本地歌单 · ${_songs.length} 首',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _songs.isEmpty
+                            ? null
+                            : () => context.player.playQueue(_songs),
+                        icon: const Icon(Icons.play_arrow, size: 18),
+                        label: const Text('播放全部'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                      ),
+                    ],
                   ),
-                  FilledButton.icon(
-                    onPressed: _songs.isEmpty
-                        ? null
-                        : () => context.player.playQueue(_songs),
-                    icon: const Icon(Icons.play_arrow, size: 18),
-                    label: const Text('播放全部'),
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                  ),
+                  if (desc.isNotEmpty) ...[
+                    const SizedBox(height: Spacing.s8),
+                    Text(
+                      desc,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -90,8 +115,12 @@ class _LocalPlaylistDetailPageState extends State<LocalPlaylistDetailPage> {
                 song: _songs[i],
                 index: i + 1,
                 onTap: () => context.player.playQueue(_songs, start: i),
-                onLongPress: () => SongActions.show(context, _songs[i],
-                    contextSongs: _songs, startIndex: i),
+                onLongPress: () => SongActions.show(
+                  context,
+                  _songs[i],
+                  contextSongs: _songs,
+                  startIndex: i,
+                ),
               ),
               childCount: _songs.length,
             ),

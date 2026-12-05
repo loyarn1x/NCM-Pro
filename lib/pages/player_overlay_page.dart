@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_services.dart';
@@ -18,6 +20,15 @@ class PlayerOverlayPage extends StatefulWidget {
 }
 
 class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
+  @override
+  void initState() {
+    super.initState();
+    // 每次打开播放页刷新收藏状态（可能在其他设备上收藏过）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppServices.instance.player.refreshLikedState();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -48,7 +59,7 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                   child: const SizedBox.expand(),
                 ),
                 DefaultTabController(
-                  length: 3,
+                  length: 4,
                   child: Column(
                     children: [
                       AppBar(
@@ -64,6 +75,8 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                             ),
                             Text(
                               song.artistText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: cs.onSurfaceVariant),
                             ),
@@ -71,22 +84,36 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                         ),
                         leading: IconButton(
                           icon: const Icon(Icons.keyboard_arrow_down),
-                          onPressed: () =>
-                              context.player.showOverlayPage(false),
+                          onPressed: () => Navigator.of(context).maybePop(),
                         ),
                         actions: [
-                          IconButton(
-                            icon: const Icon(Icons.favorite_border),
-                            onPressed: () async {
-                              if (!context.auth.isLoggedIn) {
-                                _snack(context, '请先登录');
-                                return;
-                              }
-                              final player = context.player;
-                              await player.toggleLike(song);
-                              if (!context.mounted) return;
-                              final err = player.loadError;
-                              if (err != null) _snack(context, err);
+                          AnimatedBuilder(
+                            animation: player,
+                            builder: (context, _) {
+                              final liked = player.isLiked(song.id);
+                              return IconButton(
+                                tooltip: liked ? '取消收藏' : '收藏',
+                                icon: AnimatedSwitcher(
+                                  duration: MotionDur.fast,
+                                  child: Icon(
+                                    liked
+                                        ? Icons.favorite
+                                        : Icons.favorite_border,
+                                    key: ValueKey(liked),
+                                    color: liked ? cs.primary : null,
+                                  ),
+                                ),
+                                onPressed: () async {
+                                  if (!context.auth.isLoggedIn) {
+                                    _snack(context, '请先登录');
+                                    return;
+                                  }
+                                  await player.toggleLike(song);
+                                  if (!context.mounted) return;
+                                  final err = player.loadError;
+                                  if (err != null) _snack(context, err);
+                                },
+                              );
                             },
                           ),
                           IconButton(
@@ -104,6 +131,7 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                           labelColor: cs.onSurface,
                           unselectedLabelColor: cs.onSurfaceVariant,
                           tabs: const [
+                            Tab(text: '封面'),
                             Tab(text: '歌词'),
                             Tab(text: '队列'),
                             Tab(text: '评论'),
@@ -113,6 +141,7 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                       Expanded(
                         child: TabBarView(
                           children: [
+                            _CoverView(song: song),
                             _LyricsView(songId: song.id),
                             const _QueueView(),
                             _CommentsView(songId: song.id),
@@ -129,11 +158,104 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
   }
 
   void _snack(BuildContext context, String msg) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
-      );
+    showAppSnackBar(context, msg);
+  }
+}
+
+/// 封面视图：大图 + 歌曲信息，打开播放页时的视觉主体。
+class _CoverView extends StatelessWidget {
+  const _CoverView({required this.song});
+
+  final Song song;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final dim = math
+            .min(
+              constraints.maxWidth - Spacing.s48,
+              constraints.maxHeight - 150,
+            )
+            .clamp(96.0, 340.0);
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Spacing.s24),
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(song.id),
+              tween: Tween(begin: 0.92, end: 1),
+              duration: MotionDur.slow,
+              curve: MotionCurve.standard,
+              builder: (context, v, child) => Opacity(
+                opacity: ((v - 0.92) / 0.08).clamp(0.0, 1.0),
+                child: Transform.scale(scale: v, child: child),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: dim,
+                    height: dim,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 32,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      child: song.picUrl.isEmpty
+                          ? ColoredBox(
+                              color: cs.surfaceContainerHigh,
+                              child: Icon(
+                                Icons.music_note,
+                                size: dim * 0.28,
+                                color: cs.outline,
+                              ),
+                            )
+                          : NetImage(url: song.picUrl, fit: BoxFit.cover),
+                    ),
+                  ),
+                  const SizedBox(height: Spacing.s24),
+                  Text(
+                    song.name,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: Spacing.s8),
+                  Text(
+                    song.artistText,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  if (song.album.isNotEmpty) ...[
+                    const SizedBox(height: Spacing.s4),
+                    Text(
+                      '专辑 · ${song.album}',
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: cs.outline),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -241,6 +363,10 @@ class _PlayerControls extends StatelessWidget {
                             shape: const CircleBorder(),
                             backgroundColor: cs.primary,
                             foregroundColor: cs.onPrimary,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(64, 64),
+                            fixedSize: const Size(64, 64),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           child: AnimatedSwitcher(
                             duration: MotionDur.fast,
@@ -254,12 +380,18 @@ class _PlayerControls extends StatelessWidget {
                                       color: cs.onPrimary,
                                     ),
                                   )
-                                : Icon(
-                                    player.isPlaying
-                                        ? Icons.pause
-                                        : Icons.play_arrow,
-                                    key: ValueKey(player.isPlaying),
-                                    size: 34,
+                                : Transform.translate(
+                                    // 播放三角视觉重心偏左，向右微调 2px 使其居中。
+                                    offset: player.isPlaying
+                                        ? Offset.zero
+                                        : const Offset(2, 0),
+                                    child: Icon(
+                                      player.isPlaying
+                                          ? Icons.pause
+                                          : Icons.play_arrow,
+                                      key: ValueKey(player.isPlaying),
+                                      size: 34,
+                                    ),
                                   ),
                           ),
                         ),
@@ -273,7 +405,7 @@ class _PlayerControls extends StatelessWidget {
                   IconButton(
                     icon: const Icon(Icons.playlist_play, size: 28),
                     onPressed: () =>
-                        DefaultTabController.of(context).animateTo(1),
+                        DefaultTabController.of(context).animateTo(2),
                   ),
                 ],
               ),

@@ -501,12 +501,12 @@ class NeteaseClient {
     }
   }
 
-  Future<int> createPlaylist(String name) async {
+  Future<int> createPlaylist(String name, {String desc = ''}) async {
     final data = await _postWeapi('/weapi/playlist/create', {
       'name': name,
-      'privacy': '10',
+      'privacy': '0',
       'type': 'NORMAL',
-      'description': 'NCM-Pro 创建',
+      if (desc.isNotEmpty) 'description': desc,
     });
     final pl = (data['playlist'] as Map?) ?? {};
     return (pl['id'] as num?)?.toInt() ?? (data['id'] as num?)?.toInt() ?? -1;
@@ -519,8 +519,17 @@ class NeteaseClient {
     });
   }
 
+  /// 编辑歌单简介（我的歌单）。
+  Future<void> updatePlaylistDesc(int id, String desc) async {
+    await _postWeapi('/weapi/playlist/desc/update', {
+      'id': '$id',
+      'desc': desc,
+    });
+  }
+
   Future<void> deletePlaylist(int id) async {
-    await _postWeapi('/weapi/playlist/delete', {'id': '$id'});
+    // 网页端删除使用 ids 列表参数，传单个 id 会 400。
+    await _postWeapi('/weapi/playlist/remove', {'ids': '[$id]'});
   }
 
   Future<void> addTracks(int playlistId, List<int> trackIds) async {

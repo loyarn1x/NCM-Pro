@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_services.dart';
 import '../../core/net/models.dart';
+import '../ui/motion/app_page_route.dart';
 import '../ui/tokens.dart';
 import '../ui/widgets/common.dart';
 import 'login_page.dart';
@@ -54,76 +55,85 @@ class _CloudPageState extends State<CloudPage> {
       body: _loading
           ? const LoadingState()
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.cloud_off_outlined, size: 56, color: cs.outline),
-                      const SizedBox(height: Spacing.s16),
-                      Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: Spacing.s32),
-                        child: Text(_error!, textAlign: TextAlign.center),
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.cloud_off_outlined, size: 56, color: cs.outline),
+                  const SizedBox(height: Spacing.s16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Spacing.s32,
+                    ),
+                    child: Text(_error!, textAlign: TextAlign.center),
+                  ),
+                  const SizedBox(height: Spacing.s16),
+                  if (!context.auth.isLoggedIn)
+                    FilledButton(
+                      onPressed: () async {
+                        await Navigator.of(
+                          context,
+                        ).push(AppPageRoute(builder: (_) => const LoginPage()));
+                        if (mounted) _load();
+                      },
+                      child: const Text('去登录'),
+                    )
+                  else
+                    FilledButton(onPressed: _load, child: const Text('重试')),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: StaggeredListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  if (_files.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 120),
+                      child: EmptyState(
+                        icon: Icons.cloud_outlined,
+                        text: '云盘暂无文件',
                       ),
-                      const SizedBox(height: Spacing.s16),
-                      if (!context.auth.isLoggedIn)
-                        FilledButton(
-                          onPressed: () async {
-                            await Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => const LoginPage()));
-                            if (mounted) _load();
-                          },
-                          child: const Text('去登录'),
-                        )
-                      else
-                        FilledButton(onPressed: _load, child: const Text('重试')),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: StaggeredListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      if (_files.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 120),
-                          child: EmptyState(
-                              icon: Icons.cloud_outlined, text: '云盘暂无文件'),
-                        ),
-                      for (final f in _files)
-                        ListTile(
-                          leading: Icon(Icons.audio_file_outlined,
-                              color: cs.primary),
-                          title: Text(f.name,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(
-                            '${_fmtSize(f.size)}${f.duration > 0 ? ' · ${formatMs(f.duration)}' : ''}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  for (final f in _files)
+                    ListTile(
+                      leading: Icon(
+                        Icons.audio_file_outlined,
+                        color: cs.primary,
+                      ),
+                      title: Text(
+                        f.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${_fmtSize(f.size)}${f.duration > 0 ? ' · ${formatMs(f.duration)}' : ''}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      onTap: () {
+                        final songId = f.songId > 0 ? f.songId : f.id;
+                        if (songId <= 0 && f.url.isEmpty) {
+                          _snack(context, '文件链接不可用');
+                          return;
+                        }
+                        context.player.playQueue([
+                          Song(
+                            id: songId,
+                            name: f.name,
+                            artists: const ['云盘'],
+                            duration: f.duration,
+                            playUrl: f.url.isNotEmpty ? f.url : null,
                           ),
-                          shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.md)),
-                          onTap: () {
-                            final songId = f.songId > 0 ? f.songId : f.id;
-                            if (songId <= 0 && f.url.isEmpty) {
-                              _snack(context, '文件链接不可用');
-                              return;
-                            }
-                            context.player.playQueue([
-                              Song(
-                                id: songId,
-                                name: f.name,
-                                artists: const ['云盘'],
-                                duration: f.duration,
-                                playUrl: f.url.isNotEmpty ? f.url : null,
-                              ),
-                            ]);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
+                        ]);
+                      },
+                    ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -134,9 +144,6 @@ class _CloudPageState extends State<CloudPage> {
   }
 
   void _snack(BuildContext context, String msg) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-          SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
+    showAppSnackBar(context, msg);
   }
 }
