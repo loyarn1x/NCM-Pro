@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -596,5 +598,42 @@ class _StaggeredItemState extends State<_StaggeredItem>
       },
       child: widget.child,
     );
+  }
+}
+
+/// 计算封面图的主色（平均色 + 提升饱和度），用于播放页沉浸背景。
+/// 图片字节走全局缓存加载器；解码按 16x16 缩略进行，开销可忽略。
+Future<Color?> dominantCoverColor(String url) async {
+  final normalized = httpsUrl(url.trim());
+  if (normalized.isEmpty) return null;
+  try {
+    final bytes = await _NetImageFetcher.instance.fetch(normalized);
+    final codec = await ui.instantiateImageCodec(
+      bytes,
+      targetWidth: 16,
+      targetHeight: 16,
+    );
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    frame.image.dispose();
+    if (data == null) return null;
+    final px = data.buffer.asUint8List();
+    final n = px.length ~/ 4;
+    if (n == 0) return null;
+    var r = 0, g = 0, b = 0;
+    for (var i = 0; i < px.length; i += 4) {
+      r += px[i];
+      g += px[i + 1];
+      b += px[i + 2];
+    }
+    final avg = Color.fromARGB(255, r ~/ n, g ~/ n, b ~/ n);
+    final hsl = HSLColor.fromColor(avg);
+    // 提升饱和度并压住明度区间，保证前景白字可读（参考图1的品红效果）。
+    return hsl
+        .withSaturation((hsl.saturation * 1.7).clamp(0.35, 0.85))
+        .withLightness(hsl.lightness.clamp(0.28, 0.52))
+        .toColor();
+  } catch (_) {
+    return null;
   }
 }

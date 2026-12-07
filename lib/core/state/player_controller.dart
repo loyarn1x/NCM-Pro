@@ -60,6 +60,7 @@ class PlayerController extends ChangeNotifier {
 
   List<Song> _queue = [];
   int _index = -1;
+  String _queueSource = '';
   PlayMode _mode = PlayMode.sequence;
   bool _isPlaying = false;
   Duration _position = Duration.zero;
@@ -81,6 +82,9 @@ class PlayerController extends ChangeNotifier {
 
   List<Song> get queue => _queue;
   int get index => _index;
+
+  /// 当前队列的来源名称（歌单名等），用于播放页展示。
+  String get queueSource => _queueSource;
   PlayMode get mode => _mode;
   bool get isPlaying => _isPlaying;
   Duration get position => _position;
@@ -107,8 +111,15 @@ class PlayerController extends ChangeNotifier {
     if (_client.isLoggedIn) unawaited(refreshLikedState());
   }
 
+  /// 设置播放器音量（just_audio，0.0 ~ 1.0）。
+  Future<void> setVolume(double v) async {
+    final clamped = v.clamp(0.0, 1.0);
+    await _player.setVolume(clamped);
+  }
+
   /// 播放一个队列（source 名称仅用于 UI 展示来源）。
-  Future<void> playQueue(List<Song> songs, {int start = 0}) async {
+  Future<void> playQueue(List<Song> songs, {int start = 0, String source = ''}) async {
+    _queueSource = source;
     _queue = List.of(songs);
     _skipCount = 0;
     _publishQueue();

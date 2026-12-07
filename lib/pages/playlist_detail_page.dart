@@ -109,7 +109,10 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                   FilledButton.icon(
                     onPressed: _songs.isEmpty
                         ? null
-                        : () => context.player.playQueue(_songs),
+                        : () => context.player.playQueue(
+                              _songs,
+                              source: widget.playlist.name,
+                            ),
                     icon: const Icon(Icons.play_arrow, size: 18),
                     label: const Text('播放全部'),
                     style: FilledButton.styleFrom(
@@ -133,7 +136,11 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                 (context, i) => SongTile(
                   song: _songs[i],
                   index: i + 1,
-                  onTap: () => context.player.playQueue(_songs, start: i),
+                  onTap: () => context.player.playQueue(
+                        _songs,
+                        start: i,
+                        source: widget.playlist.name,
+                      ),
                   onLongPress: () => SongActions.show(
                     context,
                     _songs[i],

@@ -107,7 +107,10 @@ class _LikedPageState extends State<LikedPage> {
                     child: Row(
                       children: [
                         FilledButton.icon(
-                          onPressed: () => context.player.playQueue(_songs),
+                          onPressed: () => context.player.playQueue(
+                            _songs,
+                            source: '我喜欢的音乐',
+                          ),
                           icon: const Icon(Icons.play_arrow, size: 18),
                           label: Text('播放全部 ${_songs.length}'),
                         ),
@@ -118,7 +121,11 @@ class _LikedPageState extends State<LikedPage> {
                     SongTile(
                       song: _songs[i],
                       index: i + 1,
-                      onTap: () => context.player.playQueue(_songs, start: i),
+                      onTap: () => context.player.playQueue(
+                            _songs,
+                            start: i,
+                            source: '我喜欢的音乐',
+                          ),
                       onLongPress: () => SongActions.show(
                         context,
                         _songs[i],

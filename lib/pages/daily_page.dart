@@ -101,7 +101,10 @@ class _DailyPageState extends State<DailyPage> {
                     child: Row(
                       children: [
                         FilledButton.icon(
-                          onPressed: () => context.player.playQueue(_songs),
+                          onPressed: () => context.player.playQueue(
+                            _songs,
+                            source: '每日推荐',
+                          ),
                           icon: const Icon(Icons.play_arrow, size: 18),
                           label: Text('播放全部 ${_songs.length}'),
                         ),
@@ -112,7 +115,11 @@ class _DailyPageState extends State<DailyPage> {
                     SongTile(
                       song: _songs[i],
                       index: i + 1,
-                      onTap: () => context.player.playQueue(_songs, start: i),
+                      onTap: () => context.player.playQueue(
+                            _songs,
+                            start: i,
+                            source: '每日推荐',
+                          ),
                       onLongPress: () => SongActions.show(
                         context,
                         _songs[i],

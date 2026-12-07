@@ -10,47 +10,66 @@ class Song {
     required this.id,
     required this.name,
     required this.artists,
+    this.artistPicUrls = const [],
     this.album = '',
     this.picUrl = '',
     this.duration = 0,
+    this.level = '',
     this.playUrl,
   });
 
   final int id;
   final String name;
   final List<String> artists;
+  /// 与 [artists] 一一对应的歌手头像 URL（可能为空）。
+  final List<String> artistPicUrls;
   final String album;
   final String picUrl;
   final int duration; // ms
+  /// 音频质量标签：standard / higher / exhigh / lossless / hires。
+  final String level;
   /// 本地文件 / 云盘直链（非 null 时绕过 song/url 请求）。
   final String? playUrl;
 
   String get artistText => artists.join(' / ');
+  String get firstArtistPic => artistPicUrls.isNotEmpty ? artistPicUrls.first : '';
 
-  Song copyWith({String? picUrl}) => Song(
+  Song copyWith({String? picUrl, String? level}) => Song(
         id: id,
         name: name,
         artists: artists,
+        artistPicUrls: artistPicUrls,
         album: album,
         picUrl: picUrl ?? this.picUrl,
         duration: duration,
+        level: level ?? this.level,
         playUrl: playUrl,
       );
 
   factory Song.fromApi(Map<String, dynamic> j) {
     // 兼容两种字段：新接口 al/ar，老接口 album/artists。
     final al = ((j['al'] as Map?) ?? (j['album'] as Map?) ?? {});
+    final arList = ((j['ar'] as List?) ?? (j['artists'] as List?) ?? []);
     return Song(
       id: (j['id'] as num?)?.toInt() ?? 0,
       name: (j['name'] as String?) ?? '',
-      artists: ((j['ar'] as List?) ?? (j['artists'] as List?) ?? [])
+      artists: arList
           .map((e) => (e as Map)['name'] as String? ?? '')
           .where((n) => n.isNotEmpty)
+          .toList(),
+      artistPicUrls: arList
+          .map((e) => httpsUrl(
+                (e as Map)['picUrl'] as String? ??
+                    (e['img1v1Url'] as String? ?? ''),
+              ))
           .toList(),
       album: al['name'] as String? ?? '',
       picUrl: httpsUrl(
           (al['picUrl'] as String?) ?? (al['picStr'] as String?) ?? ''),
-      duration: (j['dt'] as num?)?.toInt() ?? (j['duration'] as num?)?.toInt() ?? 0,
+      duration: (j['dt'] as num?)?.toInt() ??
+          (j['duration'] as num?)?.toInt() ??
+          0,
+      level: j['level'] as String? ?? '',
     );
   }
 
@@ -58,9 +77,11 @@ class Song {
         'id': id,
         'name': name,
         'artists': artists,
+        'artistPicUrls': artistPicUrls,
         'album': album,
         'picUrl': picUrl,
         'duration': duration,
+        'level': level,
       };
 
   factory Song.fromJson(Map<String, dynamic> j) => Song(
@@ -70,9 +91,13 @@ class Song {
             .map((e) => e?.toString() ?? '')
             .where((e) => e.isNotEmpty)
             .toList(),
+        artistPicUrls: ((j['artistPicUrls'] as List?) ?? [])
+            .map((e) => httpsUrl(e?.toString() ?? ''))
+            .toList(),
         album: j['album'] as String? ?? '',
         picUrl: httpsUrl(j['picUrl'] as String? ?? ''),
         duration: (j['duration'] as num?)?.toInt() ?? 0,
+        level: j['level'] as String? ?? '',
         playUrl: j['playUrl'] as String?,
       );
 }
