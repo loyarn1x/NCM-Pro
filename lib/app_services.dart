@@ -38,6 +38,8 @@ class AppServices {
       cookieProvider: () => storage.cookieString,
       onCookiesUpdated: (c) => storage.saveCookies(c),
       uidProvider: () => storage.uid ?? -1,
+      cacheRead: (key) => storage.cacheJson(key),
+      cacheWrite: (key, json) => storage.saveCacheJson(key, json),
     );
     settings = SettingsController(storage)..load();
     auth = AuthController(storage, client)..load();

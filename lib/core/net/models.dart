@@ -156,6 +156,26 @@ class Playlist {
       specialType: (j['specialType'] as num?)?.toInt() ?? 0,
     );
   }
+
+  factory Playlist.fromJson(Map<String, dynamic> j) => Playlist(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        name: j['name'] as String? ?? '',
+        picUrl: httpsUrl(j['picUrl'] as String? ?? ''),
+        author: j['author'] as String? ?? '',
+        trackCount: (j['trackCount'] as num?)?.toInt() ?? 0,
+        desc: j['desc'] as String? ?? '',
+        specialType: (j['specialType'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'picUrl': picUrl,
+        'author': author,
+        'trackCount': trackCount,
+        'desc': desc,
+        'specialType': specialType,
+      };
 }
 
 class RadioProgram {

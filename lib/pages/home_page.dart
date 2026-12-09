@@ -65,29 +65,37 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  Future<void> _loadAll() async {
+  Future<void> _loadAll({bool force = false}) async {
     final client = context.client;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      _daily = await client.dailyRecommend();
-    } catch (_) {
-      // 未登录时不阻断页面，下方区块仍然展示。
-      _daily = const [];
-    }
-    try {
-      _playlists = await client.personalized(limit: 20);
-    } catch (_) {}
-    try {
-      _toplists = await client.toplist();
-    } catch (_) {}
-    if (mounted) {
+    // 已有数据时刷新不回到全屏 loading，避免切回首页闪屏；首次才显示加载态。
+    final firstLoad = _daily.isEmpty && _playlists.isEmpty && _toplists.isEmpty;
+    if (firstLoad) {
       setState(() {
-        _loading = false;
-        _error = (_playlists.isEmpty && _toplists.isEmpty) ? '部分内容加载失败' : null;
+        _loading = true;
+        _error = null;
       });
+    }
+    // 三个区块互不依赖，并发拉取：总耗时 = max(各请求)，而非串行相加。
+    final results = await Future.wait<dynamic>([
+      _safe(client.dailyRecommend(force: force), const <Song>[]),
+      _safe(client.personalized(limit: 20, force: force), const <Playlist>[]),
+      _safe(client.toplist(force: force), const <Playlist>[]),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _daily = results[0] as List<Song>;
+      _playlists = results[1] as List<Playlist>;
+      _toplists = results[2] as List<Playlist>;
+      _loading = false;
+      _error = (_playlists.isEmpty && _toplists.isEmpty) ? '部分内容加载失败' : null;
+    });
+  }
+
+  Future<T> _safe<T>(Future<T> future, T fallback) async {
+    try {
+      return await future;
+    } catch (_) {
+      return fallback;
     }
   }
 
@@ -104,7 +112,7 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(title: Text(_greeting)),
       body: RefreshIndicator(
-        onRefresh: _loadAll,
+        onRefresh: () => _loadAll(force: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 168),

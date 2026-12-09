@@ -129,7 +129,7 @@ class _GlobalMiniPlayerState extends State<_GlobalMiniPlayer>
     final raw = AppPlayerRoute.progress.value;
     final vis = AppPlayerRoute.userDragging
         ? raw
-        : MotionCurve.standard.transform(raw);
+        : MotionCurve.sheet.transform(raw);
     final target = (active && vis > 0.12) ? 0.0 : 1.0;
     if (target == _fadeTarget) return;
     _fadeTarget = target;

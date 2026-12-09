@@ -8,6 +8,7 @@ import '../../app_services.dart';
 import '../../core/net/models.dart';
 import '../ui/motion/app_page_route.dart';
 import '../ui/motion/cover_fly.dart';
+import '../ui/motion/curves.dart';
 import '../ui/widgets/common.dart';
 import '../ui/widgets/lyrics_view.dart';
 import '../ui/widgets/song_actions.dart';
@@ -52,9 +53,19 @@ class _PlayerOverlayPageState extends State<PlayerOverlayPage> {
                   const _DragHandle(),
                   Expanded(
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 280),
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
+                      duration: const Duration(milliseconds: 260),
+                      switchInCurve: MotionCurve.standard,
+                      switchOutCurve: MotionCurve.standard,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.025),
+                            end: Offset.zero,
+                          ).animate(anim),
+                          child: child,
+                        ),
+                      ),
                       child: KeyedSubtree(
                         key: ValueKey('${_view.name}-${song?.id ?? 0}'),
                         child: _buildPane(song, player),

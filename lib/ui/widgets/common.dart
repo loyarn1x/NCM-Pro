@@ -588,11 +588,15 @@ class _StaggeredItemState extends State<_StaggeredItem>
           parent: _c,
           curve: MotionCurve.entrance,
         ).value;
+        // 淡入 + 上浮 + 轻微缩放，层次更柔和。
         return Opacity(
           opacity: v,
           child: Transform.translate(
             offset: Offset(0, (1 - v) * 16),
-            child: child,
+            child: Transform.scale(
+              scale: 0.94 + 0.06 * v,
+              child: child,
+            ),
           ),
         );
       },
@@ -624,7 +628,6 @@ class ScrollRevealTitle extends StatefulWidget {
 
 class _ScrollRevealTitleState extends State<ScrollRevealTitle> {
   double _t = 0;
-  VoidCallback? _listener;
 
   void _recalc() {
     final o = widget.controller.hasClients ? widget.controller.offset : 0.0;
@@ -635,7 +638,6 @@ class _ScrollRevealTitleState extends State<ScrollRevealTitle> {
   @override
   void initState() {
     super.initState();
-    _listener = _recalc;
     widget.controller.addListener(_recalc);
     _recalc();
   }

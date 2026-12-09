@@ -137,4 +137,12 @@ class AppStorage {
 
   Future<void> saveLocalPlaylists(List<Map<String, dynamic>> l) =>
       _prefs.setString('local_playlists', jsonEncode(l));
+
+  // ─── 内容缓存（首页 / 歌单详情秒开）──────────────────────
+
+  /// 读内容缓存（键为业务键，内部前缀 cache_）。
+  String? cacheJson(String key) => _prefs.getString('cache_$key');
+
+  Future<void> saveCacheJson(String key, String json) =>
+      _prefs.setString('cache_$key', json);
 }

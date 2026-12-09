@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_services.dart';
@@ -73,7 +75,8 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
           SliverAppBar(
             pinned: true,
             expandedHeight: 260,
-            backgroundColor: cs.surfaceContainer,
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
             title: ScrollRevealTitle(
               controller: _scrollController,
               child: Text(
@@ -84,7 +87,16 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
               ),
             ),
             flexibleSpace: FlexibleSpaceBar(
-              background: _HeaderCover(url: widget.playlist.picUrl),
+              collapseMode: CollapseMode.parallax,
+              background: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _HeaderCover(url: widget.playlist.picUrl),
+                  // 磨砂顶栏：内容滚过时对底层列表做模糊 + 半透明表面着色，
+                  // 与 ScrollRevealTitle 的标题渐显共用同一滚动区间。
+                  _FrostHeaderBar(controller: _scrollController),
+                ],
+              ),
             ),
           ),
           SliverToBoxAdapter(
@@ -208,6 +220,74 @@ class _HeaderCover extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 折叠头图顶部磨砂条：滚动越过阈值后渐显，
+/// 对从下方滚过的歌曲列表做模糊（frost），保证 pinned 标题可读。
+class _FrostHeaderBar extends StatefulWidget {
+  const _FrostHeaderBar({required this.controller});
+
+  final ScrollController controller;
+
+  @override
+  State<_FrostHeaderBar> createState() => _FrostHeaderBarState();
+}
+
+class _FrostHeaderBarState extends State<_FrostHeaderBar> {
+  static const double _threshold = 90;
+  static const double _fadeRange = 60;
+
+  double _t = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_recalc);
+    _recalc();
+  }
+
+  @override
+  void didUpdateWidget(_FrostHeaderBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_recalc);
+      widget.controller.addListener(_recalc);
+      _recalc();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_recalc);
+    super.dispose();
+  }
+
+  void _recalc() {
+    final o = widget.controller.hasClients ? widget.controller.offset : 0.0;
+    final t = ((o - _threshold) / _fadeRange).clamp(0.0, 1.0);
+    if (t != _t && mounted) setState(() => _t = t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_t <= 0) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final top = MediaQuery.paddingOf(context).top;
+    final height = top + kToolbarHeight;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: ColoredBox(color: cs.surface.withValues(alpha: 0.55 * _t)),
+          ),
+        ),
+      ),
     );
   }
 }

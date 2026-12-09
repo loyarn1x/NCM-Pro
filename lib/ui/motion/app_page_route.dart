@@ -89,7 +89,7 @@ class AppPlayerRoute<T> extends PageRouteBuilder<T> {
               final v = animation.value.clamp(0.0, 1.0);
               final t = userDragging
                   ? v
-                  : MotionCurve.standard.transform(v);
+                  : MotionCurve.sheet.transform(v);
               final settled = animation.status == AnimationStatus.completed;
 
               // 起点：mini 播放条的实际矩形；拿不到时用底部小卡片近似。

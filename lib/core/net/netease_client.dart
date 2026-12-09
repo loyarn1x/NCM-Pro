@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -26,7 +27,10 @@ class NeteaseClient {
     required this.cookieProvider,
     required this.onCookiesUpdated,
     this.uidProvider,
-  }) {
+    String? Function(String key)? cacheRead,
+    Future<void> Function(String key, String json)? cacheWrite,
+  }) : _diskRead = cacheRead,
+       _diskWrite = cacheWrite {
     _dio = Dio(
       BaseOptions(
         baseUrl: 'https://music.163.com/',
@@ -50,6 +54,70 @@ class NeteaseClient {
   final int Function()? uidProvider;
 
   late final Dio _dio;
+
+  // ─── 秒开缓存：内存 TTL + 可选磁盘 ───────────────────────
+
+  /// 磁盘缓存读取（AppStorage 提供，key 为业务键）。
+  final String? Function(String key)? _diskRead;
+
+  /// 磁盘缓存写入（AppStorage 提供）。
+  final Future<void> Function(String key, String json)? _diskWrite;
+
+  final Map<String, dynamic> _mem = {};
+  final Map<String, DateTime> _memAt = {};
+  static const Duration _cacheTtlHome = Duration(minutes: 10);
+  static const Duration _cacheTtlDetail = Duration(minutes: 30);
+
+  dynamic _memHit(String key, Duration ttl) {
+    final at = _memAt[key];
+    if (at == null) return null;
+    if (DateTime.now().difference(at) >= ttl) {
+      _mem.remove(key);
+      _memAt.remove(key);
+      return null;
+    }
+    return _mem[key];
+  }
+
+  void _memSet(String key, dynamic value) {
+    _mem[key] = value;
+    _memAt[key] = DateTime.now();
+  }
+
+  /// 磁盘命中：解析 {"t":毫秒,"d":数据} 信封，TTL 内返回 d。
+  dynamic _diskHit(String key, Duration ttl) {
+    final read = _diskRead;
+    if (read == null) return null;
+    final raw = read(key);
+    if (raw == null) return null;
+    try {
+      final env = jsonDecode(raw);
+      if (env is! Map) return null;
+      final t = (env['t'] as num?)?.toInt() ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - t >= ttl.inMilliseconds) {
+        return null;
+      }
+      return env['d'];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _diskSet(String key, dynamic value) {
+    final write = _diskWrite;
+    if (write == null) return;
+    unawaited(
+      write(
+        key,
+        jsonEncode({'t': DateTime.now().millisecondsSinceEpoch, 'd': value}),
+      ),
+    );
+  }
+
+  void _invalidate(String key) {
+    _mem.remove(key);
+    _memAt.remove(key);
+  }
 
   /// 当前登录 uid（-1 表示未登录）。
   int get uid => uidProvider?.call() ?? -1;
@@ -261,21 +329,65 @@ class NeteaseClient {
     }
   }
 
-  Future<List<Playlist>> personalized({int limit = 30}) async {
+  Future<List<Playlist>> personalized({int limit = 30, bool force = false}) async {
+    final key = 'home:personalized:$limit';
+    if (!force) {
+      final hit = _memHit(key, _cacheTtlHome);
+      if (hit is List<Playlist>) return hit;
+      final disk = _diskHit(key, _cacheTtlHome);
+      if (disk is List) {
+        final list = _playlists(disk);
+        _memSet(key, list);
+        return list;
+      }
+    }
     final data = await _postWeapi('/weapi/personalized/playlist', {
       'limit': '$limit',
       'total': 'true',
       'n': '1000',
     });
-    return _playlists(data['result'] ?? data['data']);
+    final list = _playlists(data['result'] ?? data['data']);
+    _memSet(key, list);
+    _diskSet(key, [for (final p in list) p.toJson()]);
+    return list;
   }
 
-  Future<List<Playlist>> toplist() async {
+  Future<List<Playlist>> toplist({bool force = false}) async {
+    const key = 'home:toplist';
+    if (!force) {
+      final hit = _memHit(key, _cacheTtlHome);
+      if (hit is List<Playlist>) return hit;
+      final disk = _diskHit(key, _cacheTtlHome);
+      if (disk is List) {
+        final list = _playlists(disk);
+        _memSet(key, list);
+        return list;
+      }
+    }
     final data = await _get('/api/toplist');
-    return _playlists(data['list']);
+    final list = _playlists(data['list']);
+    _memSet(key, list);
+    _diskSet(key, [for (final p in list) p.toJson()]);
+    return list;
   }
 
-  Future<PlaylistDetail> playlistDetail(int id) async {
+  Future<PlaylistDetail> playlistDetail(int id, {bool force = false}) async {
+    final key = 'playlist:$id';
+    if (!force) {
+      final hit = _memHit(key, _cacheTtlDetail);
+      if (hit is PlaylistDetail) return hit;
+      final disk = _diskHit(key, _cacheTtlDetail);
+      if (disk is Map) {
+        final detail = PlaylistDetail(
+          playlist: Playlist.fromJson(
+            Map<String, dynamic>.from(disk['playlist'] as Map? ?? const {}),
+          ),
+          tracks: _songsFromCache(disk['tracks']),
+        );
+        _memSet(key, detail);
+        return detail;
+      }
+    }
     // v3 weapi：同时兼容普通歌单与榜单（tracks 含 al.picUrl）。
     final data = await _postWeapi('/weapi/v3/playlist/detail', {
       'id': '$id',
@@ -294,7 +406,10 @@ class NeteaseClient {
         .map((e) => e.toInt())
         .toList();
     if (trackIds.length <= first.length) {
-      return PlaylistDetail(playlist: playlist, tracks: first);
+      final detail = PlaylistDetail(playlist: playlist, tracks: first);
+      _memSet(key, detail);
+      _diskSet(key, _detailToJson(detail));
+      return detail;
     }
 
     final byId = {for (final s in first) s.id: s};
@@ -316,16 +431,53 @@ class NeteaseClient {
       for (final t in trackIds)
         if (byId[t] != null) byId[t]!,
     ];
-    return PlaylistDetail(playlist: playlist, tracks: tracks);
+    final detail = PlaylistDetail(playlist: playlist, tracks: tracks);
+    _memSet(key, detail);
+    // 大歌单序列化体积大，只缓存前 300 首到磁盘（内存缓存不受限）。
+    _diskSet(key, _detailToJson(detail, capTracks: 300));
+    return detail;
+  }
+
+  /// PlaylistDetail → 磁盘 JSON（[capTracks] 限制写入的歌曲数，控制体积）。
+  Map<String, dynamic> _detailToJson(
+    PlaylistDetail d, {
+    int? capTracks,
+  }) {
+    final tracks = capTracks == null || d.tracks.length <= capTracks
+        ? d.tracks
+        : d.tracks.sublist(0, capTracks);
+    return {
+      'playlist': d.playlist.toJson(),
+      'tracks': [for (final s in tracks) s.toJson()],
+    };
   }
 
   /// 每日推荐（需登录）。
   /// [allowFallback] 为 true 时，未登录/接口异常回退到飙升榜曲目（首页展示用）。
-  Future<List<Song>> dailyRecommend({bool allowFallback = true}) async {
+  Future<List<Song>> dailyRecommend({
+    bool allowFallback = true,
+    bool force = false,
+  }) async {
+    final key = 'home:daily:$uid';
+    if (!force) {
+      final hit = _memHit(key, _cacheTtlHome);
+      if (hit is List<Song>) return hit;
+      final disk = _diskHit(key, _cacheTtlHome);
+      if (disk is List) {
+        final list = _songsFromCache(disk);
+        _memSet(key, list);
+        return list;
+      }
+    }
     try {
       final data = await _get('/api/v3/discovery/recommend/songs');
       final list = (data['data'] as Map?)?['dailySongs'] as List?;
-      if (list != null && list.isNotEmpty) return _songs(list);
+      if (list != null && list.isNotEmpty) {
+        final songs = _songs(list);
+        _memSet(key, songs);
+        _diskSet(key, [for (final s in songs) s.toJson()]);
+        return songs;
+      }
     } catch (_) {
       // 未登录 / 接口异常时按调用方要求决定是否回退。
     }
@@ -560,6 +712,7 @@ class NeteaseClient {
       'id': '$id',
       'name': name,
     });
+    _invalidate('playlist:$id');
   }
 
   /// 编辑歌单简介（我的歌单）。
@@ -568,11 +721,13 @@ class NeteaseClient {
       'id': '$id',
       'desc': desc,
     });
+    _invalidate('playlist:$id');
   }
 
   Future<void> deletePlaylist(int id) async {
     // 网页端删除使用 ids 列表参数，传单个 id 会 400。
     await _postWeapi('/weapi/playlist/remove', {'ids': '[$id]'});
+    _invalidate('playlist:$id');
   }
 
   Future<void> addTracks(int playlistId, List<int> trackIds) async {
@@ -582,6 +737,7 @@ class NeteaseClient {
       'pid': '$playlistId',
       'trackIds': '[$tids]',
     });
+    _invalidate('playlist:$playlistId');
   }
 
   Future<void> removeTracks(int playlistId, List<int> trackIds) async {
@@ -591,6 +747,7 @@ class NeteaseClient {
       'pid': '$playlistId',
       'trackIds': '[$tids]',
     });
+    _invalidate('playlist:$playlistId');
   }
 
   // ─── 电台 / 云盘 ─────────────────────────────────────────
@@ -730,6 +887,15 @@ class NeteaseClient {
     if (list is! List) return const [];
     return list
         .map((e) => Song.fromApi(Map<String, dynamic>.from(e as Map)))
+        .where((s) => s.id > 0)
+        .toList();
+  }
+
+  /// 从磁盘缓存 JSON 还原歌曲（字段为 Song.toJson 的扁平结构）。
+  List<Song> _songsFromCache(dynamic list) {
+    if (list is! List) return const [];
+    return list
+        .map((e) => Song.fromJson(Map<String, dynamic>.from(e as Map)))
         .where((s) => s.id > 0)
         .toList();
   }
