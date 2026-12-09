@@ -28,8 +28,20 @@ class _RadioPageState extends State<RadioPage> {
     if (widget.initialShow != null) {
       _selected = widget.initialShow;
       _loadPrograms(widget.initialShow!.id);
+      // 后台静默拉取电台列表，保证「返回」能回到有数据的列表而非空白。
+      _loadShowsSilently();
     } else {
       _load();
+    }
+  }
+
+  /// 静默加载推荐电台列表（不触碰节目视图的 loading/error 状态）。
+  Future<void> _loadShowsSilently() async {
+    try {
+      final shows = await context.client.radioRecommend(limit: 30);
+      if (mounted) setState(() => _shows = shows);
+    } catch (_) {
+      // 静默失败：用户返回列表时可通过 _load 重试。
     }
   }
 
@@ -65,17 +77,11 @@ class _RadioPageState extends State<RadioPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(hasShow ? _selected!.name : '电台'),
-        actions: [
-          if (hasShow)
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => setState(() {
-                _selected = null;
-                _programs = [];
-                _error = null;
-              }),
-            ),
-        ],
+        // 返回按钮放在左侧（leading），语义是「回到电台列表」，
+        // 而非放到 actions 右侧（不符合直觉且与系统返回混淆）。
+        leading: hasShow
+            ? BackButton(onPressed: () => _backToShows())
+            : null,
       ),
       body: _loading
           ? const LoadingState()
@@ -88,6 +94,14 @@ class _RadioPageState extends State<RadioPage> {
           ? _programList(context)
           : _showList(context),
     );
+  }
+
+  void _backToShows() {
+    setState(() {
+      _selected = null;
+      _programs = [];
+      _error = null;
+    });
   }
 
   Widget _showList(BuildContext context) {

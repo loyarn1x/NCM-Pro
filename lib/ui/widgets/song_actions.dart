@@ -20,6 +20,7 @@ class SongActions {
     Song song, {
     required List<Song> contextSongs,
     int startIndex = 0,
+    VoidCallback? onRemove,
   }) {
     final cs = Theme.of(context).colorScheme;
     unawaited(context.player.refreshLikedState());
@@ -92,6 +93,11 @@ class SongActions {
               Navigator.pop(sheetCtx);
               _addToLocalPlaylist(context, song);
             }),
+            if (onRemove != null)
+              _action(sheetCtx, Icons.remove_circle_outline, '从歌单移除', () {
+                Navigator.pop(sheetCtx);
+                onRemove();
+              }),
             const SizedBox(height: Spacing.s8),
           ],
         ),

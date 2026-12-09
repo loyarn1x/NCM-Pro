@@ -37,10 +37,7 @@ class _HistoryPageState extends State<HistoryPage> {
         actions: [
           if (_songs.isNotEmpty)
             TextButton(
-              onPressed: () async {
-                await context.storage.clearHistory();
-                _load();
-              },
+              onPressed: _confirmClear,
               child: Text('清空', style: TextStyle(color: cs.outline)),
             ),
         ],
@@ -64,5 +61,28 @@ class _HistoryPageState extends State<HistoryPage> {
               ],
             ),
     );
+  }
+
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('清空播放历史'),
+        content: const Text('确定清空全部播放历史吗？此操作不可撤销。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await context.storage.clearHistory();
+    if (mounted) _load();
   }
 }

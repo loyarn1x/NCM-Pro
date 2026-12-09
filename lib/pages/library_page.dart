@@ -189,13 +189,17 @@ class _LibraryPageState extends State<LibraryPage> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
-                      onTap: () => Navigator.of(context).push(
-                        AppPageRoute(
-                          builder: (_) => LocalPlaylistDetailPage(
-                            localId: (pl['id'] as num).toInt(),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          AppPageRoute(
+                            builder: (_) => LocalPlaylistDetailPage(
+                              localId: (pl['id'] as num).toInt(),
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                        // 返回后刷新，同步可能发生的编辑/删除/歌曲数量变化。
+                        if (mounted) _load();
+                      },
                     ),
                   // 网易歌单
                   for (final p in _remote)

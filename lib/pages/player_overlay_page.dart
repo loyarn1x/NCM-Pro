@@ -208,8 +208,10 @@ class _DragHandleState extends State<_DragHandle> {
   Widget build(BuildContext context) {
     // 手势区域加高到 48px：只给 25px 细条的话，从屏幕顶缘下滑
     // 会被系统通知栏抢走手势，页面收不回去。
+    // 同时提供可见的下拉箭头（提示可下滑收起）与点按收起。
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.of(context).maybePop(),
       onVerticalDragStart: _onDragStart,
       onVerticalDragUpdate: _onDragUpdate,
       onVerticalDragEnd: _onDragEnd,
@@ -217,15 +219,24 @@ class _DragHandleState extends State<_DragHandle> {
       child: SizedBox(
         height: 48,
         width: double.infinity,
-        child: Center(
-          child: Container(
-            width: 40,
-            height: 5,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 40,
+              height: 5,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-          ),
+            const SizedBox(height: 4),
+            const Icon(
+              Icons.keyboard_arrow_down,
+              size: 18,
+              color: Colors.white70,
+            ),
+          ],
         ),
       ),
     );
@@ -848,7 +859,7 @@ class _QueuePane extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               _ModePill(
-                icon: Icons.all_inclusive_rounded,
+                icon: Icons.repeat_one_rounded,
                 active: player.mode == PlayMode.repeatOne,
                 onTap: () => _setMode(player, PlayMode.repeatOne),
               ),

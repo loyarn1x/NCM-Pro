@@ -57,7 +57,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 trailing: auth.isLoggedIn
                     ? TextButton(
-                        onPressed: auth.logout,
+                        onPressed: () => _confirmLogout(context),
                         child: const Text('退出'),
                       )
                     : FilledButton(
@@ -168,5 +168,28 @@ class SettingsPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('退出登录'),
+        content: const Text('确定退出当前账号吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('退出'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await context.auth.logout();
+    }
   }
 }
