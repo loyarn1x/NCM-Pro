@@ -13,6 +13,7 @@ class Frost extends StatelessWidget {
     this.tintColor,
     this.opacity = 0.72,
     this.radius = AppRadius.md,
+    this.enabled = true,
   });
 
   final Widget child;
@@ -21,10 +22,19 @@ class Frost extends StatelessWidget {
   final double opacity;
   final double radius;
 
+  /// false 时跳过 BackdropFilter（纯色底）：
+  /// 转场动画期间 backdrop blur 每帧重采样会造成白帧闪烁，先关模糊再恢复。
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     final lowEnd = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final base = tintColor ?? Theme.of(context).colorScheme.surfaceContainer;
+    final body = ColoredBox(
+      color: base.withValues(alpha: opacity),
+      child: child,
+    );
+    if (!enabled || (lowEnd && sigma <= 15)) return ClipRRect(child: body);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
@@ -32,10 +42,7 @@ class Frost extends StatelessWidget {
           sigmaX: lowEnd ? sigma / 2 : sigma,
           sigmaY: lowEnd ? sigma / 2 : sigma,
         ),
-        child: ColoredBox(
-          color: base.withValues(alpha: opacity),
-          child: child,
-        ),
+        child: body,
       ),
     );
   }

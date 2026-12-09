@@ -248,6 +248,19 @@ class NeteaseClient {
     return _songs(data['songs']);
   }
 
+  /// 歌手头像（img1v1Url），播放页歌手胶囊用；失败返回空串（调用方兜底封面）。
+  Future<String> artistPic(int id) async {
+    try {
+      final data = await _get('/api/artist/$id');
+      final artist = (data['artist'] as Map?) ?? {};
+      return httpsUrl(
+        (artist['img1v1Url'] ?? artist['picUrl'] ?? '') as String? ?? '',
+      );
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<List<Playlist>> personalized({int limit = 30}) async {
     final data = await _postWeapi('/weapi/personalized/playlist', {
       'limit': '$limit',
@@ -270,10 +283,40 @@ class NeteaseClient {
       's': '8',
     });
     final pl = (data['playlist'] as Map?) ?? (data['result'] as Map?) ?? {};
-    return PlaylistDetail(
-      playlist: Playlist.fromApi(Map<String, dynamic>.from(pl)),
-      tracks: _songs(pl['tracks'] ?? data['tracks']),
-    );
+    final playlist = Playlist.fromApi(Map<String, dynamic>.from(pl));
+    final first = _songs(pl['tracks'] ?? data['tracks']);
+
+    // 超长歌单（>1000 首）接口单次最多返回 n 首完整 tracks，
+    // 全量顺序在 trackIds 里；剩余部分分块拉详情补齐。
+    final trackIds = ((pl['trackIds'] as List?) ?? const [])
+        .map((e) => (e as Map)['id'] as num?)
+        .whereType<num>()
+        .map((e) => e.toInt())
+        .toList();
+    if (trackIds.length <= first.length) {
+      return PlaylistDetail(playlist: playlist, tracks: first);
+    }
+
+    final byId = {for (final s in first) s.id: s};
+    const chunk = 100;
+    for (var i = 0; i < trackIds.length; i += chunk) {
+      final end = i + chunk < trackIds.length ? i + chunk : trackIds.length;
+      final missing = trackIds.sublist(i, end).where((t) => !byId.containsKey(t)).toList();
+      if (missing.isEmpty) continue;
+      try {
+        for (final s in await songDetails(missing)) {
+          byId[s.id] = s;
+        }
+      } catch (_) {
+        // 单块失败不丢弃其他已加载歌曲。
+      }
+    }
+    // 按 trackIds 顺序拼装；已失效歌曲（详情拉不到）跳过。
+    final tracks = [
+      for (final t in trackIds)
+        if (byId[t] != null) byId[t]!,
+    ];
+    return PlaylistDetail(playlist: playlist, tracks: tracks);
   }
 
   /// 每日推荐（需登录）。

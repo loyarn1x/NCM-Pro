@@ -8,7 +8,16 @@ import '../ui/widgets/frost.dart';
 
 /// 底部迷你播放条（磨砂），点击展开播放页。
 class MiniPlayerBar extends StatelessWidget {
-  const MiniPlayerBar({super.key});
+  const MiniPlayerBar({super.key, this.blurEnabled = true});
+
+  /// 转场动画期间传 false：backdrop blur 每帧重采样会白闪。
+  final bool blurEnabled;
+
+  /// 封面节点：播放页大封面入场衔接动画（CoverFly）的起点测量用。
+  static final GlobalKey coverKey = GlobalKey();
+
+  /// 整条节点：播放页 sheet 展开动画的起点矩形测量用。
+  static final GlobalKey barKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -24,8 +33,10 @@ class MiniPlayerBar extends StatelessWidget {
             ? (player.position.inMilliseconds / total).clamp(0.0, 1.0)
             : 0.0;
         return Frost(
+          key: MiniPlayerBar.barKey,
           radius: AppRadius.md,
           sigma: 30,
+          enabled: blurEnabled,
           child: SizedBox(
             height: 64,
             child: Stack(
@@ -34,7 +45,10 @@ class MiniPlayerBar extends StatelessWidget {
                   children: [
                     const SizedBox(width: Spacing.s12),
                     CoverImage(
-                        url: song.picUrl, size: 44, radius: AppRadius.sm),
+                        key: MiniPlayerBar.coverKey,
+                        url: song.picUrl,
+                        size: 44,
+                        radius: AppRadius.sm),
                     const SizedBox(width: Spacing.s12),
                     Expanded(
                       child: Column(

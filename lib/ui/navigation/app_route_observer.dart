@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/app_page_route.dart';
@@ -6,6 +8,7 @@ import '../motion/app_page_route.dart';
 /// - [isRoot]：当前是否停留在主 Tab 根路由（有底部导航栏）
 /// - [modalOpen]：当前顶层是否为对话框/底部弹层（迷你条需让位）
 /// - [playerOpen]：播放页路由是否在栈中（播放页需要全屏展示）
+/// - [playerTransitioning]：播放页正在展开/收回动画中（BackdropFilter 期间禁用防白闪）
 class AppRouteObserver extends NavigatorObserver with ChangeNotifier {
   AppRouteObserver._();
 
@@ -13,12 +16,16 @@ class AppRouteObserver extends NavigatorObserver with ChangeNotifier {
 
   final List<Route<dynamic>> _stack = [];
   bool _notifyScheduled = false;
+  Timer? _transitionTimer;
+  bool _playerTransitioning = false;
 
   bool get isRoot => _stack.length <= 1;
 
   bool get modalOpen => _stack.isNotEmpty && _stack.last is PopupRoute;
 
   bool get playerOpen => _stack.any((r) => r is AppPlayerRoute);
+
+  bool get playerTransitioning => _playerTransitioning;
 
   /// Navigator 在首帧构建期间就会 didPush，此时同步 notify 会触发
   /// “setState during build”。统一延后到当前帧结束再通知。
@@ -33,12 +40,30 @@ class AppRouteObserver extends NavigatorObserver with ChangeNotifier {
 
   void _push(Route<dynamic> route) {
     if (!_stack.contains(route)) _stack.add(route);
+    _markPlayerTransition(route);
     _notifySoon();
   }
 
   void _remove(Route<dynamic> route) {
     _stack.remove(route);
+    _markPlayerTransition(route);
     _notifySoon();
+  }
+
+  /// 播放页展开/收回动画期间置位（含 60ms 余量），
+  /// 供迷你条禁用 BackdropFilter——转场中 backdrop 每帧重采样会白闪。
+  void _markPlayerTransition(Route<dynamic> route) {
+    if (route is! AppPlayerRoute) return;
+    _playerTransitioning = true;
+    _notifySoon();
+    _transitionTimer?.cancel();
+    _transitionTimer = Timer(
+      route.transitionDuration + const Duration(milliseconds: 60),
+      () {
+        _playerTransitioning = false;
+        _notifySoon();
+      },
+    );
   }
 
   @override

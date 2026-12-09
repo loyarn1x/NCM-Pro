@@ -21,11 +21,18 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
   bool _loading = true;
   String? _error;
   String? _headerText;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -61,20 +68,22 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
     }
     return Scaffold(
       body: CustomScrollView(
+        controller: _scrollController,
         slivers: [
           SliverAppBar(
             pinned: true,
             expandedHeight: 260,
             backgroundColor: cs.surfaceContainer,
-            title: Text(
-              widget.playlist.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16),
+            title: ScrollRevealTitle(
+              controller: _scrollController,
+              child: Text(
+                widget.playlist.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16),
+              ),
             ),
             flexibleSpace: FlexibleSpaceBar(
-              // 移除 title，避免在未滚动时就显示。
-              // 折叠后顶栏由 SliverAppBar 的 title 展示，实现“未滚动不显示，滚动后保留”效果。
               background: _HeaderCover(url: widget.playlist.picUrl),
             ),
           ),

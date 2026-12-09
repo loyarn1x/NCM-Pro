@@ -10,6 +10,7 @@ class Song {
     required this.id,
     required this.name,
     required this.artists,
+    this.artistIds = const [],
     this.artistPicUrls = const [],
     this.album = '',
     this.picUrl = '',
@@ -21,6 +22,8 @@ class Song {
   final int id;
   final String name;
   final List<String> artists;
+  /// 与 [artists] 一一对应的歌手 ID（歌手头像接口用）。
+  final List<int> artistIds;
   /// 与 [artists] 一一对应的歌手头像 URL（可能为空）。
   final List<String> artistPicUrls;
   final String album;
@@ -33,11 +36,14 @@ class Song {
 
   String get artistText => artists.join(' / ');
   String get firstArtistPic => artistPicUrls.isNotEmpty ? artistPicUrls.first : '';
+  int? get firstArtistId =>
+      artistIds.isNotEmpty ? artistIds.first : null;
 
   Song copyWith({String? picUrl, String? level}) => Song(
         id: id,
         name: name,
         artists: artists,
+        artistIds: artistIds,
         artistPicUrls: artistPicUrls,
         album: album,
         picUrl: picUrl ?? this.picUrl,
@@ -56,6 +62,10 @@ class Song {
       artists: arList
           .map((e) => (e as Map)['name'] as String? ?? '')
           .where((n) => n.isNotEmpty)
+          .toList(),
+      artistIds: arList
+          .map((e) => ((e as Map)['id'] as num?)?.toInt() ?? 0)
+          .where((i) => i > 0)
           .toList(),
       artistPicUrls: arList
           .map((e) => httpsUrl(
@@ -77,6 +87,7 @@ class Song {
         'id': id,
         'name': name,
         'artists': artists,
+        'artistIds': artistIds,
         'artistPicUrls': artistPicUrls,
         'album': album,
         'picUrl': picUrl,
@@ -90,6 +101,10 @@ class Song {
         artists: ((j['artists'] as List?) ?? [])
             .map((e) => e?.toString() ?? '')
             .where((e) => e.isNotEmpty)
+            .toList(),
+        artistIds: ((j['artistIds'] as List?) ?? [])
+            .map((e) => (e as num?)?.toInt() ?? 0)
+            .where((i) => i > 0)
             .toList(),
         artistPicUrls: ((j['artistPicUrls'] as List?) ?? [])
             .map((e) => httpsUrl(e?.toString() ?? ''))

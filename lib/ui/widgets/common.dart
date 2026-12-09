@@ -601,6 +601,70 @@ class _StaggeredItemState extends State<_StaggeredItem>
   }
 }
 
+/// 折叠头图页面的顶栏标题：未滚动时隐藏，
+/// 滚动越过 [threshold] 后在 [fadeRange] 区间内随顶栏背景一同渐显。
+class ScrollRevealTitle extends StatefulWidget {
+  const ScrollRevealTitle({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.threshold = 90,
+    this.fadeRange = 60,
+  });
+
+  /// 页面 CustomScrollView 的 controller。
+  final ScrollController controller;
+  final Widget child;
+  final double threshold;
+  final double fadeRange;
+
+  @override
+  State<ScrollRevealTitle> createState() => _ScrollRevealTitleState();
+}
+
+class _ScrollRevealTitleState extends State<ScrollRevealTitle> {
+  double _t = 0;
+  VoidCallback? _listener;
+
+  void _recalc() {
+    final o = widget.controller.hasClients ? widget.controller.offset : 0.0;
+    final t = ((o - widget.threshold) / widget.fadeRange).clamp(0.0, 1.0);
+    if (t != _t && mounted) setState(() => _t = t);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = _recalc;
+    widget.controller.addListener(_recalc);
+    _recalc();
+  }
+
+  @override
+  void didUpdateWidget(ScrollRevealTitle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_recalc);
+      widget.controller.addListener(_recalc);
+      _recalc();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_recalc);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: _t < 1,
+      child: Opacity(opacity: _t, child: widget.child),
+    );
+  }
+}
+
 /// 计算封面图的主色（平均色 + 提升饱和度），用于播放页沉浸背景。
 /// 图片字节走全局缓存加载器；解码按 16x16 缩略进行，开销可忽略。
 Future<Color?> dominantCoverColor(String url) async {
